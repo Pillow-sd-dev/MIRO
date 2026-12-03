@@ -1,9 +1,9 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS } from './config.js?v=6';
-import { formFor, fmtVal } from './config.js?v=6';
-import { sb, state, go, isStaff, staffList } from './state.js?v=6';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js?v=6';
-import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js?v=6';
+import { STATUS } from './config.js?v=7';
+import { formFor, fmtVal } from './config.js?v=7';
+import { sb, state, go, isStaff, staffList } from './state.js?v=7';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js?v=7';
+import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js?v=7';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -14,11 +14,11 @@ export function renderTickets() {
   const F = state.filters;
   $('#main').innerHTML = `<div class="split ${state.selId ? 'show-detail' : ''}" id="split">
     <aside class="list panel"><div class="filters">
-      <input id="fq" placeholder="Hledat: název, popis, komentáře, T-0001…" value="${esc(F.q)}">
+      <input id="fq" placeholder="Hledat: název, ID, popis, jméno, T-0001…" value="${esc(F.q)}">
       <div class="row"><select id="fs">${options([['active', 'Aktivní'], ['all', 'Všechny'], ...Object.entries(STATUS)], F.status)}</select>
       <select id="fc"><option value="">Všechny kategorie</option>${options(state.cats.map((c) => [c.id, c.name]), F.cat)}</select></div>
       ${isStaff() ? `<select id="fscope">${options([['all', 'Všechny tickety'], ['mine', 'Moje přidělené'], ['unassigned', 'Nepřidělené']], F.scope)}</select>` : ''}
-    </div><div id="items" class="items"></div></aside>
+    <small id="fcount" class="mut"></small></div><div id="items" class="items"></div></aside>
     <section class="detail panel" id="detail"><div class="empty">Vyberte ticket ze seznamu</div></section></div>`;
   $('#fq').oninput = debounce((e) => { F.q = e.target.value; loadTickets(); }, 300);
   $('#fs').onchange = (e) => { F.status = e.target.value; loadTickets(); };
@@ -26,6 +26,27 @@ export function renderTickets() {
   if ($('#fscope')) $('#fscope').onchange = (e) => { F.scope = e.target.value; loadTickets(); };
   loadTickets();
   if (state.selId) loadDetail();
+}
+
+/* ---------- hledání ---------- */
+/** Bez diakritiky a malými písmeny: „Rozdíl“ najde i „rozdil“. */
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Text, ve kterém se hledá: číslo, název, popis, místo, hodnoty polí formuláře, kategorie, lidé. */
+const haystack = (t) => norm([code(t.number), t.title, t.description, t.place, ...Object.values(t.fields || {}),
+  t.category?.name, t.requester?.full_name, t.assignee?.full_name].join(' '));
+
+/** Filtruje načtené tickety všemi slovy z dotazu (AND); komentáře se hledají na serveru. */
+async function applySearch(rows, query) {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return rows;
+  const raw = query.trim().replace(/[,()*\\%]/g, ' ').trim();
+  let commentIds = new Set();
+  if (raw) {
+    const { data: cm } = await sb.from('ticket_comments').select('ticket_id').ilike('body', `%${raw}%`).limit(200);
+    commentIds = new Set((cm || []).map((x) => x.ticket_id));
+  }
+  return rows.filter((t) => commentIds.has(t.id) || words.every((w) => haystack(t).includes(w)));
 }
 
 /* ---------- seznam ---------- */
@@ -38,19 +59,10 @@ export async function loadTickets() {
     if (F.scope === 'mine') q = q.eq('assignee_id', state.me.id);
     if (F.scope === 'unassigned') q = q.is('assignee_id', null);
   }
-  const s = F.q.trim().replace(/[,()*\\]/g, ' ').trim();
-  if (s) {
-    let or = `title.ilike.%${s}%,description.ilike.%${s}%,place.ilike.%${s}%`;
-    const m = s.match(/^t?-?0*(\d+)$/i);
-    if (m) or += `,number.eq.${m[1]}`;
-    const { data: cm } = await sb.from('ticket_comments').select('ticket_id').ilike('body', `%${s}%`).limit(200);
-    const ids = [...new Set((cm || []).map((x) => x.ticket_id))];
-    if (ids.length) or += `,id.in.(${ids.join(',')})`;
-    q = q.or(or);
-  }
   const { data, error } = await q;
   if (error) return toast(error.message, true);
-  tickets = data || [];
+  tickets = await applySearch(data || [], F.q);
+
   drawList();
 }
 
@@ -63,6 +75,7 @@ const summary = (t) => {
 function drawList() {
   const el = $('#items');
   if (!el) return;
+  if ($('#fcount')) $('#fcount').textContent = state.filters.q.trim() ? `Nalezeno: ${tickets.length}` : '';
   el.innerHTML = tickets.length ? tickets.map((t) => `<button class="item ${t.id === state.selId ? 'sel' : ''}" data-id="${t.id}">
     <div class="l1"><span>${code(t.number)} · ${esc(t.category?.name)}</span><span class="st ${t.status}">${STATUS[t.status]}</span></div>
     <div class="l2">${esc(summary(t))}</div>
