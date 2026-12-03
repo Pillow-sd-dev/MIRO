@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tickety – Pillow</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#18202e;--mut:#6b7587;--acc:#2455d6;--acc2:#e8eefc;--ok:#15803d;--warn:#b45309;--err:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px}
+button:hover{background:#f1f4f9}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.primary:hover{background:#1c45b3}
+button:disabled{opacity:.5;cursor:default}
+button.ghost{border-color:transparent;background:none;color:var(--mut)}
+small{color:var(--mut)}
+h2{margin:0 0 14px;font-size:18px}
+h3{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+label{display:block;margin:0 0 12px;font-weight:600}
+label>*:not(span){margin-top:4px;font-weight:400}
+.top{display:flex;align-items:center;gap:14px;padding:0 16px;height:52px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{font-weight:700;font-size:16px}.brand small{margin-left:6px;font-weight:500}
+#nav{display:flex;gap:4px}
+#nav button{border-color:transparent;background:none}
+#nav button.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.spacer{flex:1}
+.user{text-align:right;line-height:1.2}.user small{display:block;font-size:11px}
+.bellwrap{position:relative}
+.icon{border:none;background:none;padding:6px;position:relative}
+.badge{position:absolute;top:0;right:0;background:var(--err);color:#fff;border-radius:9px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;font-weight:700}
+.npanel{position:absolute;right:0;top:40px;width:340px;max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.12)}
+.npanel .n{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.npanel .n.un{background:var(--acc2)}
+.npanel .n:hover{background:#f1f4f9}
+main{padding:14px 16px;max-width:1500px;margin:0 auto}
+.split{display:grid;grid-template-columns:380px 1fr;gap:14px;height:calc(100vh - 80px)}
+.list,.detail,.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.list{display:flex;flex-direction:column;overflow:hidden}
+.filters{padding:10px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.filters .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.items{overflow:auto;flex:1}
+.item{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:hover{background:#f7f9fc}.item.sel{background:var(--acc2)}
+.item .l1{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.item .l2{color:var(--mut);margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .l3{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.st{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.st.new{background:#e8ecf3;color:#475467}.st.in_progress{background:#fef3c7;color:var(--warn)}.st.done{background:#dcfce7;color:var(--ok)}
+.detail{overflow:auto;padding:18px 22px}
+.empty{color:var(--mut);text-align:center;margin-top:20vh}
+.dhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dhead h2{margin:0}
+.back{display:none}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 18px;margin:14px 0;padding:12px;background:#f7f9fc;border-radius:10px}
+.meta div span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.desc{white-space:pre-wrap;word-break:break-word}
+.att{margin:8px 12px 8px 0;display:inline-block;vertical-align:top;max-width:100%}
+.att img{max-width:100%;max-height:360px;border:1px solid var(--line);border-radius:8px;display:block}
+.att iframe{width:min(640px,100%);height:420px;border:1px solid var(--line);border-radius:8px}
+.att figcaption{font-size:12px;margin-top:3px}
+.hist{font-size:13px;color:var(--mut)}.hist div{padding:2px 0}
+.cm{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+.cm.int{background:#fffbeb;border-color:#fde68a}
+.cm .h{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:4px}
+.cm .b{white-space:pre-wrap;word-break:break-word}
+.tag{background:#fde68a;color:#78350f;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;margin-left:6px}
+.cform{margin-top:12px;display:grid;gap:8px}
+.cform .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.cform .bar label{margin:0;font-weight:400;display:flex;gap:6px;align-items:center}
+.cform .bar label input{width:auto;margin:0}
+.card{padding:20px 22px}.card.narrow{max-width:720px;margin:0 auto}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--mut);margin-bottom:8px}
+.drop.over{border-color:var(--acc);background:var(--acc2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#f7f9fc;font-size:12px}
+.chip img{height:34px;border-radius:4px}
+.chip button{border:none;background:none;padding:0 2px;color:var(--err);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:14px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.kpi b{display:block;font-size:22px}.kpi span{font-size:12px;color:var(--mut)}
+.bars div{display:grid;grid-template-columns:190px 1fr 40px;gap:8px;align-items:center;margin:3px 0;font-size:13px}
+.bars i{display:block;height:10px;background:var(--acc);border-radius:5px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.04em}
+tr.lnk{cursor:pointer}tr.lnk:hover{background:#f7f9fc}
+.tw{overflow:auto}
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:50}
+.toast{background:#18202e;color:#fff;padding:10px 14px;border-radius:10px;max-width:340px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.toast.err{background:var(--err)}
+.login{min-height:100vh;display:grid;place-items:center;padding:16px}
+.login .card{width:min(400px,100%)}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.msg{margin:10px 0 0;color:var(--err)}.msg.ok{color:var(--ok)}
+@media(max-width:900px){
+ .split{grid-template-columns:1fr;height:auto}
+ .split .detail{display:none}
+ .split.show-detail .list{display:none}
+ .split.show-detail .detail{display:block}
+ .back{display:inline-block}
+ .user small{display:none}
+ .bars div{grid-template-columns:110px 1fr 34px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://kyifofbhtehjkhmxgszd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_291yk2RDgzuTC9842J6R7w_UBvnw6Jh'; // veřejný klíč, data chrání RLS
+const BUCKET = 'ticket-attachments';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const ST = {new:'Nezahájeno', in_progress:'Probíhá', done:'Dokončeno'};
+const ROLE = {requester:'Zadavatel', solver:'Řešitel', lead:'Vedoucí skupiny', admin:'Administrátor'};
+const TSEL = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
+const app = document.getElementById('app');
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const code = n => 'T-' + String(n).padStart(4, '0');
+const fmt = d => d ? new Date(d).toLocaleString('cs-CZ', {timeZone:'Europe/Prague', day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—';
+const ymd = d => d.toISOString().slice(0, 10);
+const opt = (arr, sel) => arr.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(sel ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
+function dur(ms) {
+  if (ms == null || isNaN(ms)) return '—';
+  const m = Math.round(ms / 60000);
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + ' h ' + (m % 60) + ' min';
+  return Math.floor(h / 24) + ' d ' + (h % 24) + ' h';
+}
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+let me = null, cats = [], profiles = [], view = 'tickets', selId = null, tickets = [], notifs = [];
+let newFiles = [], cFiles = [], channels = [], recovery = false;
+let F = {q:'', status:'active', cat:'', scope:'all'};
+let R = null;
+const isStaff = () => me && ['solver', 'lead', 'admin'].includes(me.role);
+const staffList = () => profiles.filter(p => ['solver', 'lead', 'admin'].includes(p.role) && p.active);
+
+/* ---------- přihlášení ---------- */
+function showLogin(mode = 'in', note = '') {
+  app.innerHTML = `<div class="login"><div class="card">
+    <h2>Tickety <small>Pillow</small></h2>
+    <div class="tabs"><button data-m="in" class="${mode === 'in' ? 'on' : ''}">Přihlášení</button><button data-m="up" class="${mode === 'up' ? 'on' : ''}">První přihlášení</button></div>
+    <form id="lf">
+      <label><span>E-mail</span><input id="le" type="email" required autocomplete="username"></label>
+      <label><span>${mode === 'up' ? 'Zvolte heslo (min. 8 znaků)' : 'Heslo'}</span><input id="lp" type="password" required minlength="${mode === 'up' ? 8 : 1}" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}"></label>
+      <button class="primary" style="width:100%">${mode === 'up' ? 'Vytvořit heslo a přihlásit' : 'Přihlásit'}</button>
+      <div id="lm" class="msg ${note ? 'ok' : ''}">${esc(note)}</div>
+    </form>
+    ${mode === 'in' ? '<p><button class="ghost" id="forgot" type="button">Zapomenuté heslo</button></p>' : '<p><small>Funguje jen pro e-maily, které správce povolil.</small></p>'}
+  </div></div>`;
+  app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showLogin(b.dataset.m));
+  const msg = (t, ok) => { const m = $('#lm'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); };
+  $('#lf').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('#le').value.trim().toLowerCase(), password = $('#lp').value;
+    const btn = $('#lf button.primary'); btn.disabled = true;
+    if (mode === 'in') {
+      const {error} = await sb.auth.signInWithPassword({email, password});
+      btn.disabled = false;
+      if (error) return msg('Nesprávný e-mail nebo heslo.');
+      boot();
+    } else {
+      const {data, error} = await sb.auth.signUp({email, password});
+      btn.disabled = false;
+      if (error) return msg(/Database error|povolen/i.test(error.message) ? 'Tento e-mail nemá povolený přístup. Kontaktujte správce.' : error.message);
+      if (data.user && data.user.identities && data.user.identities.length === 0) return msg('Tento e-mail už je registrovaný, použijte Přihlášení.');
+      if (!data.session) return msg('Zkontrolujte e-mail a potvrďte registraci.', true);
+      boot();
+    }
+  };
+  const f = $('#forgot');
+  if (f) f.onclick = async () => {
+    const email = $('#le').value.trim().toLowerCase();
+    if (!email) return msg('Nejdřív vyplňte e-mail.');
+    const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.href.split('#')[0]});
+    msg(error ? error.message : 'Pokud e-mail existuje, poslali jsme odkaz pro obnovení hesla.', !error);
+  };
+}
+function showRecovery() {
+  app.innerHTML = `<div class="login"><div class="card"><h2>Nové heslo</h2><form id="rf">
+    <label><span>Nové heslo (min. 8 znaků)</span><input id="rp" type="password" minlength="8" required autocomplete="new-password"></label>
+    <button class="primary" style="width:100%">Uložit heslo</button><div id="rm" class="msg"></div></form></div></div>`;
+  $('#rf').onsubmit = async e => {
+    e.preventDefault();
+    const {error} = await sb.auth.updateUser({password: $('#rp').value});
+    if (error) { $('#rm').textContent = error.message; return; }
+    recovery = false; history.replaceState(null, '', location.pathname); boot();
+  };
+}
+
+/* ---------- start aplikace ---------- */
+async function boot() {
+  const {data: {session}} = await sb.auth.getSession();
+  if (!session) return showLogin();
+  const {data: p} = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  if (!p || !p.active) {
+    await sb.auth.signOut();
+    return showLogin('in', 'Účet nemá povolený přístup.');
+  }
+  me = p;
+  const [c, pr] = await Promise.all([
+    sb.from('categories').select('*').eq('active', true).order('sort_order'),
+    sb.from('profiles').select('id,email,full_name,role,active').order('full_name')
+  ]);
+  cats = c.data || []; profiles = pr.data || [];
+  shell();
+  go('tickets');
+  loadNotifs();
+  subscribe();
+}
+function shell() {
+  app.innerHTML = `<header class="top"><div class="brand">Tickety<small>Pillow</small></div><nav id="nav"></nav><div class="spacer"></div>
+    <div class="bellwrap"><button id="bell" class="icon" title="Upozornění"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="badge" class="badge" hidden></span></button><div id="npanel" class="npanel" hidden></div></div>
+    <div class="user">${esc(me.full_name)}<small>${ROLE[me.role]}</small></div><button id="out" class="ghost">Odhlásit</button></header><main id="main"></main>`;
+  const items = [['tickets', 'Tickety'], ['new', '+ Nový ticket']];
+  if (isStaff()) items.push(['report', 'Reporty']);
+  if (me.role === 'admin') items.push(['admin', 'Správa']);
+  $('#nav').innerHTML = items.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.v === 'tickets') selId = null; go(b.dataset.v); });
+  $('#out').onclick = async () => { channels.forEach(c => sb.removeChannel(c)); channels = []; await sb.auth.signOut(); me = null; showLogin(); };
+  $('#bell').onclick = e => { e.stopPropagation(); const p = $('#npanel'); p.hidden = !p.hidden; if (!p.hidden) drawNotifs(); };
+  document.addEventListener('click', e => { const p = $('#npanel'); if (p && !p.contains(e.target)) p.hidden = true; });
+}
+function go(v) {
+  view = v;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  ({tickets: renderTickets, new: renderNew, report: renderReport, admin: renderAdmin})[v]();
+}
+
+/* ---------- upozornění ---------- */
+async function loadNotifs() {
+  const {data} = await sb.from('notifications').select('*').order('created_at', {ascending: false}).limit(30);
+  notifs = data || [];
+  const n = notifs.filter(x => !x.read_at).length, b = $('#badge');
+  if (b) { b.hidden = !n; b.textContent = n; }
+  if (!$('#npanel').hidden) drawNotifs();
+}
+function drawNotifs() {
+  const p = $('#npanel');
+  p.innerHTML = (notifs.some(n => !n.read_at) ? '<div class="n" id="readall"><small>Označit vše jako přečtené</small></div>' : '') +
+    (notifs.length ? notifs.map(n => `<div class="n ${n.read_at ? '' : 'un'}" data-id="${n.id}" data-t="${n.ticket_id || ''}">${esc(n.message)}<br><small>${fmt(n.created_at)}</small></div>`).join('') : '<div class="n"><small>Žádná upozornění</small></div>');
+  const ra = $('#readall');
+  if (ra) ra.onclick = async e => { e.stopPropagation(); await sb.from('notifications').update({read_at: new Date().toISOString()}).is('read_at', null); loadNotifs(); };
+  p.querySelectorAll('.n[data-id]').forEach(el => el.onclick = async () => {
+    await sb.from('notifications').update({read_at: new Date().toISOString()}).eq('id', el.dataset.id);
+    p.hidden = true;
+    if (el.dataset.t) { selId = el.dataset.t; go('tickets'); }
+    loadNotifs();
+  });
+}
+function subscribe() {
+  const refresh = debounce(() => { if (view === 'tickets') loadTickets(); }, 400);
+  channels.push(sb.channel('n-' + me.id).on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + me.id},
+    p => { toast(p.new.message); loadNotifs(); }).subscribe());
+  channels.push(sb.channel('t-' + me.id)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'tickets'}, p => { refresh(); const id = (p.new && p.new.id) || (p.old && p.old.id); if (view === 'tickets' && id === selId) loadDetail(selId); })
+    .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'ticket_comments'}, p => { if (view === 'tickets' && p.new.ticket_id === selId) loadDetail(selId); })
+    .subscribe());
+}
+
+/* ---------- přílohy ---------- */
+const safeName = n => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
+async function prep(f) {
+  if (!f.type.startsWith('image/') || f.type === 'image/gif' || f.size < 400 * 1024) return f;
+  try {
+    const bmp = await createImageBitmap(f), sc = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .82));
+    return new File([blob], (f.name || 'screenshot').replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'});
+  } catch { return f; }
+}
+async function addFiles(list, files) {
+  for (const f0 of files) {
+    const f = await prep(f0);
+    if (f.size > 5 * 1024 * 1024) { toast(`Soubor „${f.name}“ je větší než 5 MB.`, true); continue; }
+    list.push(f);
+  }
+}
+async function uploadFiles(ticketId, commentId, files) {
+  let bad = 0;
+  for (const f of files) {
+    const path = `${ticketId}/${crypto.randomUUID()}-${safeName(f.name || 'soubor')}`;
+    const up = await sb.storage.from(BUCKET).upload(path, f, {contentType: f.type || 'application/octet-stream'});
+    if (up.error) { bad++; toast(`Nahrání „${f.name}“ selhalo: ${up.error.message}`, true); continue; }
+    const {error} = await sb.from('ticket_attachments').insert({ticket_id: ticketId, comment_id: commentId, storage_path: path, filename: f.name || 'soubor', size_bytes: f.size, mime_type: f.type, uploaded_by: me.id});
+    if (error) { bad++; toast(error.message, true); }
+  }
+  return bad;
+}
+function attHtml(a) {
+  const img = /^image\//.test(a.mime_type || ''), pdf = a.mime_type === 'application/pdf', p = esc(a.storage_path);
+  return `<figure class="att">${img ? `<a data-p="${p}" target="_blank" rel="noopener"><img data-p="${p}" alt="${esc(a.filename)}"></a>` : ''}${pdf ? `<iframe data-p="${p}" title="${esc(a.filename)}"></iframe>` : ''}<figcaption><a data-p="${p}" target="_blank" rel="noopener">${esc(a.filename)}</a> <small>${Math.round((a.size_bytes || 0) / 1024)} kB</small></figcaption></figure>`;
+}
+async function hydrate(root) {
+  const els = [...root.querySelectorAll('[data-p]')];
+  if (!els.length) return;
+  const {data} = await sb.storage.from(BUCKET).createSignedUrls([...new Set(els.map(e => e.dataset.p))], 3600);
+  const m = {}; (data || []).forEach(x => { if (x.signedUrl) m[x.path] = x.signedUrl; });
+  els.forEach(e => { const u = m[e.dataset.p]; if (!u) return; if (e.tagName === 'A') e.href = u; else e.src = u; });
+}
+function chips(el, list, onChange) {
+  el.innerHTML = list.map((f, i) => `<div class="chip">${f.type.startsWith('image/') ? `<img src="${URL.createObjectURL(f)}" alt="">` : ''}${esc(f.name)} <small>${Math.round(f.size / 1024)} kB</small><button type="button" data-i="${i}" title="Odebrat">×</button></div>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { list.splice(+b.dataset.i, 1); chips(el, list, onChange); });
+}
+document.addEventListener('paste', async e => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (!files.length) return;
+  if (view === 'new' && $('#nlist')) { e.preventDefault(); await addFiles(newFiles, files); chips($('#nlist'), newFiles); }
+  else if (view === 'tickets' && document.activeElement && document.activeElement.id === 'cbody') { e.preventDefault(); await addFiles(cFiles, files); chips($('#clist'), cFiles); }
+});
+
+/* ---------- seznam ticketů ---------- */
+function renderTickets() {
+  $('#main').innerHTML = `<div class="split ${selId ? 'show-detail' : ''}" id="split">
+    <aside class="list"><div class="filters">
+      <input id="fq" placeholder="Hledat: popis, místo, komentáře, T-0001…" value="${esc(F.q)}">
+      <div class="row"><select id="fs">${opt([['active', 'Aktivní'], ['all', 'Všechny'], ['new', 'Nezahájeno'], ['in_progress', 'Probíhá'], ['done', 'Dokončeno']], F.status)}</select>
+      <select id="fc"><option value="">Všechny kategorie</option>${opt(cats.map(c => [c.id, c.name]), F.cat)}</select></div>
+      ${isStaff() ? `<select id="fscope">${opt([['all', 'Všechny tickety'], ['mine', 'Moje přidělené'], ['unassigned', 'Nepřidělené']], F.scope)}</select>` : ''}
+    </div><div id="items" class="items"></div></aside>
+    <section class="detail" id="detail"><div class="empty">Vyberte ticket ze seznamu</div></section></div>`;
+  $('#fq').oninput = debounce(e => { F.q = e.target.value; loadTickets(); }, 300);
+  $('#fs').onchange = e => { F.status = e.target.value; loadTickets(); };
+  $('#fc').onchange = e => { F.cat = e.target.value; loadTickets(); };
+  if ($('#fscope')) $('#fscope').onchange = e => { F.scope = e.target.value; loadTickets(); };
+  loadTickets();
+  if (selId) loadDetail(selId);
+}
+async function loadTickets() {
+  let q = sb.from('tickets').select(TSEL).order('created_at', {ascending: false}).limit(300);
+  if (F.status === 'active') q = q.in('status', ['new', 'in_progress']); else if (F.status !== 'all') q = q.eq('status', F.status);
+  if (F.cat) q = q.eq('category_id', F.cat);
+  if (isStaff()) { if (F.scope === 'mine') q = q.eq('assignee_id', me.id); if (F.scope === 'unassigned') q = q.is('assignee_id', null); }
+  const s = F.q.trim().replace(/[,()*\\]/g, ' ').trim();
+  if (s) {
+    let or = `description.ilike.%${s}%,place.ilike.%${s}%`;
+    const m = s.match(/^t?-?0*(\d+)$/i);
+    if (m) or += `,number.eq.${m[1]}`;
+    const {data: cm} = await sb.from('ticket_comments').select('ticket_id').ilike('body', `%${s}%`).limit(200);
+    const ids = [...new Set((cm || []).map(x => x.ticket_id))];
+    if (ids.length) or += `,id.in.(${ids.join(',')})`;
+    q = q.or(or);
+  }
+  const {data, error} = await q;
+  if (error) return toast(error.message, true);
+  tickets = data || [];
+  drawList();
+}
+function drawList() {
+  const el = $('#items');
+  if (!el) return;
+  el.innerHTML = tickets.length ? tickets.map(t => `<div class="item ${t.id === selId ? 'sel' : ''}" data-id="${t.id}">
+    <div class="l1"><span>${code(t.number)} · ${esc(t.category?.name)}</span><span class="st ${t.status}">${ST[t.status]}</span></div>
+    <div class="l2">${esc(t.description.replace(/\s+/g, ' '))}</div>
+    <div class="l3"><span>${esc(t.requester?.full_name)}${t.assignee ? ' → ' + esc(t.assignee.full_name) : ''}</span><span>${fmt(t.created_at)}</span></div></div>`).join('')
+    : '<div class="empty" style="margin:30px 0">Žádné tickety</div>';
+  el.querySelectorAll('.item').forEach(i => i.onclick = () => { selId = i.dataset.id; $('#split').classList.add('show-detail'); drawList(); cFiles = []; loadDetail(selId); });
+}
+
+/* ---------- detail ---------- */
+async function loadDetail(id) {
+  const keep = {v: $('#cbody')?.value, i: $('#cint')?.checked};
+  const [t, c, a, h] = await Promise.all([
+    sb.from('tickets').select(TSEL).eq('id', id).maybeSingle(),
+    sb.from('ticket_comments').select('*, author:profiles(full_name,role)').eq('ticket_id', id).order('created_at'),
+    sb.from('ticket_attachments').select('*').eq('ticket_id', id).order('created_at'),
+    sb.from('ticket_status_history').select('*, who:profiles(full_name)').eq('ticket_id', id).order('changed_at')
+  ]);
+  const d = $('#detail');
+  if (!d || id !== selId) return;
+  if (!t.data) { d.innerHTML = '<div class="empty">Ticket nenalezen.</div>'; return; }
+  const k = t.data, atts = a.data || [];
+  const meta = (l, v) => `<div><span>${l}</span>${v}</div>`;
+  d.innerHTML = `<div class="dhead"><div><button class="back ghost" id="back">← Seznam</button><h2>${code(k.number)} · ${esc(k.category?.name)}</h2></div>
+      <div>${isStaff() ? `<select id="dst" style="width:auto">${opt(Object.entries(ST), k.status)}</select>` : `<span class="st ${k.status}">${ST[k.status]}</span>`}</div></div>
+    <div class="meta">
+      ${meta('Zadavatel', esc(k.requester?.full_name))}
+      ${meta('Řešitel', isStaff() ? `<select id="das"><option value="">— nepřidělen —</option>${opt(staffList().map(p => [p.id, p.full_name]), k.assignee_id)}</select>` : esc(k.assignee?.full_name || 'zatím nepřidělen'))}
+      ${meta('Místo sjednání', esc(k.place || '—'))}
+      ${meta('Vytvořeno', fmt(k.created_at))}
+      ${meta('Zahájeno řešení', fmt(k.started_at))}
+      ${meta('Dokončeno', fmt(k.completed_at))}
+      ${meta('Do zahájení', k.started_at ? dur(new Date(k.started_at) - new Date(k.created_at)) : '—')}
+      ${meta('Doba řešení', k.completed_at ? dur(new Date(k.completed_at) - new Date(k.created_at)) : '—')}
+    </div>
+    <h3>Popis</h3><div class="desc">${esc(k.description)}</div>
+    ${atts.filter(x => !x.comment_id).length ? '<h3>Přílohy</h3>' + atts.filter(x => !x.comment_id).map(attHtml).join('') : ''}
+    <h3>Historie stavů</h3><div class="hist">${(h.data || []).map(x => `<div>${fmt(x.changed_at)} · ${x.from_status ? ST[x.from_status] + ' → ' : ''}<b>${ST[x.to_status]}</b> · ${esc(x.who?.full_name || '')}</div>`).join('')}</div>
+    <h3>Komunikace</h3>
+    ${(c.data || []).map(m => `<div class="cm ${m.is_internal ? 'int' : ''}"><div class="h"><span><b>${esc(m.author?.full_name)}</b>${m.is_internal ? '<span class="tag">interní</span>' : ''}</span><span>${fmt(m.created_at)}</span></div><div class="b">${esc(m.body)}</div>${atts.filter(x => x.comment_id === m.id).map(attHtml).join('')}</div>`).join('') || '<small>Zatím bez komentářů.</small>'}
+    <div class="cform"><textarea id="cbody" rows="3" placeholder="Napište komentář… (screenshot vložíte Ctrl+V)"></textarea><div id="clist" class="chips"></div>
+      <div class="bar"><button id="cadd" type="button">Přiložit soubor</button><input id="cfile" type="file" multiple hidden>
+      ${isStaff() ? '<label><input type="checkbox" id="cint"> Interní poznámka (zadavatel ji neuvidí)</label>' : ''}<span class="spacer"></span><button id="csend" class="primary">Odeslat</button></div></div>`;
+  if (keep.v) $('#cbody').value = keep.v;
+  if (keep.i && $('#cint')) $('#cint').checked = true;
+  chips($('#clist'), cFiles);
+  $('#back').onclick = () => { selId = null; $('#split').classList.remove('show-detail'); drawList(); };
+  if ($('#dst')) $('#dst').onchange = async e => { const {error} = await sb.from('tickets').update({status: e.target.value}).eq('id', id); if (error) toast(error.message, true); loadDetail(id); loadTickets(); };
+  if ($('#das')) $('#das').onchange = async e => { const {error} = await sb.from('tickets').update({assignee_id: e.target.value || null}).eq('id', id); if (error) toast(error.message, true); loadDetail(id); loadTickets(); };
+  $('#cadd').onclick = () => $('#cfile').click();
+  $('#cfile').onchange = async e => { await addFiles(cFiles, [...e.target.files]); e.target.value = ''; chips($('#clist'), cFiles); };
+  $('#csend').onclick = async () => {
+    const body = $('#cbody').value.trim();
+    if (!body && !cFiles.length) return;
+    const btn = $('#csend'); btn.disabled = true;
+    const cid = crypto.randomUUID();
+    const {error} = await sb.from('ticket_comments').insert({id: cid, ticket_id: id, author_id: me.id, body: body || '(příloha)', is_internal: !!($('#cint') && $('#cint').checked)});
+    if (error) { btn.disabled = false; return toast(error.message, true); }
+    await uploadFiles(id, cid, cFiles); cFiles = [];
+    $('#cbody').value = ''; if ($('#cint')) $('#cint').checked = false;
+    loadDetail(id);
+  };
+  hydrate(d);
+}
+
+/* ---------- nový ticket ---------- */
+function renderNew() {
+  newFiles = [];
+  $('#main').innerHTML = `<div class="card narrow"><h2>Nový ticket</h2>
+    <label><span>Kategorie problému *</span><select id="ncat"><option value="">— vyberte —</option>${opt(cats.map(c => [c.id, c.name]), '')}</select></label>
+    <label><span>Popis *</span><textarea id="ndesc" rows="7" placeholder="Popište problém, uveďte čísla smluv, částky, co a jak má být opraveno…"></textarea></label>
+    <label><span>Místo sjednání</span><input id="nplace"></label>
+    <div id="drop" class="drop">Přetáhněte soubory, vložte screenshot (Ctrl+V) nebo <button type="button" id="npick">vyberte soubory</button> <small>(max. 5 MB)</small><input type="file" id="nfile" multiple hidden></div>
+    <div id="nlist" class="chips"></div>
+    <button id="nsubmit" class="primary">Odeslat ticket</button><div id="nmsg" class="msg"></div></div>`;
+  const drop = $('#drop');
+  $('#npick').onclick = () => $('#nfile').click();
+  $('#nfile').onchange = async e => { await addFiles(newFiles, [...e.target.files]); e.target.value = ''; chips($('#nlist'), newFiles); };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = async e => { e.preventDefault(); drop.classList.remove('over'); await addFiles(newFiles, [...e.dataTransfer.files]); chips($('#nlist'), newFiles); };
+  $('#nsubmit').onclick = async () => {
+    const category_id = $('#ncat').value, description = $('#ndesc').value.trim(), place = $('#nplace').value.trim() || null;
+    const m = $('#nmsg');
+    if (!category_id || !description) { m.textContent = 'Vyplňte kategorii a popis.'; return; }
+    m.textContent = ''; const btn = $('#nsubmit'); btn.disabled = true;
+    const id = crypto.randomUUID();
+    const {error} = await sb.from('tickets').insert({id, category_id, description, place, requester_id: me.id});
+    if (error) { btn.disabled = false; m.textContent = error.message; return; }
+    await uploadFiles(id, null, newFiles);
+    const {data} = await sb.from('tickets').select('number').eq('id', id).maybeSingle();
+    toast(`Ticket ${data ? code(data.number) : ''} byl vytvořen.`);
+    selId = id; F.status = 'all'; go('tickets');
+  };
+}
+
+/* ---------- reporty ---------- */
+function renderReport() {
+  if (!R) R = {from: ymd(new Date(Date.now() - 30 * 864e5)), to: ymd(new Date()), status: '', cat: '', assignee: '', requester: ''};
+  $('#main').innerHTML = `<div class="card"><h2>Reporty</h2>
+    <div class="grid">
+      <label><span>Od</span><input type="date" id="rf" value="${R.from}"></label>
+      <label><span>Do</span><input type="date" id="rt" value="${R.to}"></label>
+      <label><span>Stav</span><select id="rs"><option value="">Všechny</option>${opt(Object.entries(ST), R.status)}</select></label>
+      <label><span>Kategorie</span><select id="rc"><option value="">Všechny</option>${opt(cats.map(c => [c.id, c.name]), R.cat)}</select></label>
+      <label><span>Řešitel</span><select id="ra"><option value="">Všichni</option><option value="none" ${R.assignee === 'none' ? 'selected' : ''}>Nepřidělené</option>${opt(staffList().map(p => [p.id, p.full_name]), R.assignee)}</select></label>
+      <label><span>Zadavatel</span><select id="rq"><option value="">Všichni</option>${opt(profiles.map(p => [p.id, p.full_name]), R.requester)}</select></label>
+    </div><button id="rexp">Export CSV</button>
+    <div id="rout"><small>Načítám…</small></div></div>`;
+  [['rf', 'from'], ['rt', 'to'], ['rs', 'status'], ['rc', 'cat'], ['ra', 'assignee'], ['rq', 'requester']].forEach(([id, k]) => $('#' + id).onchange = e => { R[k] = e.target.value; runReport(); });
+  runReport();
+}
+let reportRows = [];
+async function runReport() {
+  let q = sb.from('tickets').select(TSEL).order('created_at', {ascending: false}).limit(5000);
+  if (R.from) q = q.gte('created_at', new Date(R.from + 'T00:00:00').toISOString());
+  if (R.to) q = q.lte('created_at', new Date(R.to + 'T23:59:59').toISOString());
+  if (R.status) q = q.eq('status', R.status);
+  if (R.cat) q = q.eq('category_id', R.cat);
+  if (R.assignee === 'none') q = q.is('assignee_id', null); else if (R.assignee) q = q.eq('assignee_id', R.assignee);
+  if (R.requester) q = q.eq('requester_id', R.requester);
+  const {data, error} = await q;
+  if (error) return toast(error.message, true);
+  const rows = reportRows = data || [];
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const toStart = rows.filter(t => t.started_at).map(t => new Date(t.started_at) - new Date(t.created_at));
+  const toDone = rows.filter(t => t.completed_at).map(t => new Date(t.completed_at) - new Date(t.created_at));
+  const cnt = (key) => { const m = {}; rows.forEach(t => { const k = key(t); m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const bars = arr => { const mx = Math.max(1, ...arr.map(x => x[1])); return `<div class="bars">${arr.map(([n, v]) => `<div><span>${esc(n)}</span><i style="width:${v / mx * 100}%"></i><b>${v}</b></div>`).join('') || '<small>—</small>'}</div>`; };
+  $('#rout').innerHTML = `<div class="kpis">
+      <div class="kpi"><b>${rows.length}</b><span>Celkem ticketů</span></div>
+      <div class="kpi"><b>${rows.filter(t => t.status === 'new').length}</b><span>Nezahájeno</span></div>
+      <div class="kpi"><b>${rows.filter(t => t.status === 'in_progress').length}</b><span>Probíhá</span></div>
+      <div class="kpi"><b>${rows.filter(t => t.status === 'done').length}</b><span>Dokončeno</span></div>
+      <div class="kpi"><b>${dur(avg(toStart))}</b><span>Ø do zahájení</span></div>
+      <div class="kpi"><b>${dur(avg(toDone))}</b><span>Ø doba řešení</span></div></div>
+    <h3>Podle kategorie</h3>${bars(cnt(t => t.category?.name || '—'))}
+    <h3>Podle řešitele</h3>${bars(cnt(t => t.assignee?.full_name || 'Nepřidělené'))}
+    <h3>Tickety (${rows.length})</h3><div class="tw"><table><thead><tr><th>Číslo</th><th>Kategorie</th><th>Popis</th><th>Zadavatel</th><th>Řešitel</th><th>Stav</th><th>Vytvořeno</th><th>Zahájeno</th><th>Dokončeno</th></tr></thead><tbody>
+    ${rows.map(t => `<tr class="lnk" data-id="${t.id}"><td>${code(t.number)}</td><td>${esc(t.category?.name)}</td><td>${esc(t.description.slice(0, 80))}</td><td>${esc(t.requester?.full_name)}</td><td>${esc(t.assignee?.full_name || '—')}</td><td><span class="st ${t.status}">${ST[t.status]}</span></td><td>${fmt(t.created_at)}</td><td>${fmt(t.started_at)}</td><td>${fmt(t.completed_at)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#rout').querySelectorAll('tr.lnk').forEach(tr => tr.onclick = () => { selId = tr.dataset.id; F.status = 'all'; go('tickets'); });
+  $('#rexp').onclick = exportCsv;
+}
+function exportCsv() {
+  const c = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+  const min = (a, b) => a && b ? Math.round((new Date(b) - new Date(a)) / 60000) : '';
+  const head = ['Číslo', 'Kategorie', 'Popis', 'Místo sjednání', 'Zadavatel', 'Řešitel', 'Stav', 'Vytvořeno', 'Zahájeno', 'Dokončeno', 'Do zahájení (min)', 'Doba řešení (min)'];
+  const lines = reportRows.map(t => [code(t.number), t.category?.name, t.description, t.place, t.requester?.full_name, t.assignee?.full_name, ST[t.status], fmt(t.created_at), fmt(t.started_at), fmt(t.completed_at), min(t.created_at, t.started_at), min(t.created_at, t.completed_at)].map(c).join(';'));
+  const blob = new Blob(['﻿' + [head.map(c).join(';'), ...lines].join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tickety-${ymd(new Date())}.csv`; a.click();
+}
+
+/* ---------- správa (admin) ---------- */
+async function renderAdmin() {
+  $('#main').innerHTML = '<div class="card"><small>Načítám…</small></div>';
+  const [u, g, p, c] = await Promise.all([
+    sb.from('allowed_users').select('*').order('created_at'), sb.from('groups').select('*').order('name'),
+    sb.from('profiles').select('email'), sb.from('categories').select('*').order('sort_order')]);
+  const reg = new Set((p.data || []).map(x => x.email)), groups = g.data || [], users = u.data || [];
+  const staffEmails = users.filter(x => ['solver', 'lead', 'admin'].includes(x.role) && x.active).map(x => [x.email, x.full_name]);
+  $('#main').innerHTML = `<div class="card"><h2>Uživatelé</h2><div class="tw"><table><thead><tr><th>E-mail</th><th>Jméno</th><th>Role</th><th>Skupina (při registraci)</th><th>Aktivní</th><th>Registrován</th></tr></thead><tbody>
+    ${users.map(x => `<tr data-e="${esc(x.email)}"><td>${esc(x.email)}</td><td>${esc(x.full_name)}</td>
+      <td><select data-f="role">${opt(Object.entries(ROLE), x.role)}</select></td>
+      <td><select data-f="default_group_id"><option value="">—</option>${opt(groups.map(y => [y.id, y.name]), x.default_group_id)}</select></td>
+      <td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''} style="width:auto"></td><td>${reg.has(x.email) ? 'ano' : 'ne'}</td></tr>`).join('')}</tbody></table></div>
+    <h3>Přidat uživatele</h3><div class="grid">
+      <label><span>E-mail</span><input id="ae" type="email"></label><label><span>Jméno</span><input id="an"></label>
+      <label><span>Role</span><select id="ar">${opt(Object.entries(ROLE), 'requester')}</select></label>
+      <label><span>Skupina</span><select id="ag"><option value="">—</option>${opt(groups.map(y => [y.id, y.name]), groups[0]?.id)}</select></label></div>
+    <button id="aadd" class="primary">Přidat</button><div id="am" class="msg"></div>
+    <h2 style="margin-top:28px">Kategorie a automatické přidělení</h2><div class="tw"><table><thead><tr><th>Kategorie</th><th>Automaticky přidělit</th><th>Aktivní</th></tr></thead><tbody>
+    ${(c.data || []).map(x => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><select data-f="default_assignee_email"><option value="">— nikomu (fronta skupiny) —</option>${opt(staffEmails, x.default_assignee_email)}</select></td><td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''} style="width:auto"></td></tr>`).join('')}</tbody></table></div>
+    <p><small>Změna role a aktivity se projeví hned. Skupina se přiřadí při první registraci uživatele.</small></p></div>`;
+  $('#main').querySelectorAll('tr[data-e] [data-f]').forEach(el => el.onchange = async () => {
+    const val = el.type === 'checkbox' ? el.checked : (el.value || null);
+    const {error} = await sb.from('allowed_users').update({[el.dataset.f]: val}).eq('email', el.closest('tr').dataset.e);
+    toast(error ? error.message : 'Uloženo.', !!error);
+  });
+  $('#main').querySelectorAll('tr[data-c] [data-f]').forEach(el => el.onchange = async () => {
+    const val = el.type === 'checkbox' ? el.checked : (el.value || null);
+    const {error} = await sb.from('categories').update({[el.dataset.f]: val}).eq('id', el.closest('tr').dataset.c);
+    toast(error ? error.message : 'Uloženo.', !!error);
+    if (!error) { const r = await sb.from('categories').select('*').eq('active', true).order('sort_order'); cats = r.data || cats; }
+  });
+  $('#aadd').onclick = async () => {
+    const email = $('#ae').value.trim().toLowerCase(), full_name = $('#an').value.trim(), role = $('#ar').value;
+    if (!email || !full_name) { $('#am').textContent = 'Vyplňte e-mail a jméno.'; return; }
+    const {error} = await sb.from('allowed_users').insert({email, full_name, role, default_group_id: $('#ag').value || null});
+    if (error) { $('#am').textContent = error.message; return; }
+    toast('Uživatel přidán, může se zaregistrovat přes „První přihlášení“.'); renderAdmin();
+  };
+}
+
+/* ---------- init ---------- */
+sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recovery = true; showRecovery(); } });
+if (/type=recovery/.test(location.hash)) { recovery = true; showRecovery(); } else boot();
+</script>
+</body>
+</html>
