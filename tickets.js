@@ -3,7 +3,7 @@ import { STATUS } from './config.js';
 import { formFor, fmtVal } from './config.js';
 import { sb, state, go, isStaff, staffList } from './state.js';
 import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js';
-import { addFiles, uploadFiles, renderChips, mountGallery, openLightbox } from './attachments.js';
+import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -152,7 +152,7 @@ export async function loadDetail() {
   renderChips($('#clist'), commentFiles);
   if (ticketAtts.length) mountGallery($('#gal'), ticketAtts);
   bindDetail(k);
-  $$('[data-cm]', d).forEach((b) => (b.onclick = () => openLightbox(attsOf(b.dataset.cm), +b.dataset.i)));
+  $$('[data-cm]', d).forEach((b) => (b.onclick = () => openAttachment(attsOf(b.dataset.cm)[+b.dataset.i])));
 }
 
 async function updateTicket(id, patch) {

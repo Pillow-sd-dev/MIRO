@@ -1,4 +1,4 @@
-/* MIRO – přílohy: příprava a nahrání souborů, galerie s náhledem a lightbox. */
+/* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
 import { BUCKET, MAX_FILE_BYTES } from './config.js';
 import { sb, state } from './state.js';
 import { $, $$, esc, toast } from './util.js';
@@ -73,58 +73,47 @@ function previewHtml(a, url) {
   return `<div class="gal-file"><b>${esc(extOf(a))}</b><span>${esc(a.filename)}</span><a href="${url}" target="_blank" rel="noopener">Stáhnout / otevřít</a></div>`;
 }
 
-/* ---------- galerie (náhled + šipky + miniatury + lightbox) ---------- */
-function galleryShell(atts, i, big) {
-  const multi = atts.length > 1;
-  return `<div class="gal-stage" data-stage></div>
-    ${multi ? '<button class="gal-nav prev" data-act="prev" aria-label="Předchozí příloha">‹</button><button class="gal-nav next" data-act="next" aria-label="Další příloha">›</button>' : ''}
-    ${big ? '' : '<button class="gal-zoom" data-act="zoom" aria-label="Zvětšit náhled">⤢ Zvětšit</button>'}`;
-}
+/* ---------- galerie: jeden náhled s přibližováním (klik / +, −) ---------- */
+const ZOOMS = [1, 2, 3.5];
 
-/** Vykreslí galerii do `root` (ticket → sloupec Přílohy). */
+/** Vykreslí galerii do `root`: náhled, šipky při více přílohách, ovládání zoomu, miniatury. */
 export async function mountGallery(root, atts) {
-  let i = 0;
+  let i = 0, zi = 0;
   const urlOf = await signedUrls(atts);
   const draw = () => {
-    const a = atts[i];
-    root.innerHTML = `<div style="position:relative">${galleryShell(atts, i, false)}</div>
-      <div class="gal-meta"><span><a href="${urlOf(a) || '#'}" target="_blank" rel="noopener">${esc(a.filename)}</a> <small>· ${sizeOf(a)}</small></span><small>${i + 1} / ${atts.length}</small></div>
+    const a = atts[i], multi = atts.length > 1, isImg = kindOf(a) === 'img';
+    root.innerHTML = `<div class="gal-wrap"><div class="gal-stage ${isImg ? 'zoomable' : ''}" data-stage></div>
+      ${multi ? '<button class="gal-nav prev" data-act="prev" aria-label="Předchozí příloha">‹</button><button class="gal-nav next" data-act="next" aria-label="Další příloha">›</button>' : ''}
+      ${isImg ? '<div class="gal-zoom"><button data-act="out" aria-label="Oddálit">−</button><button data-act="in" aria-label="Přiblížit">+</button></div>' : ''}
+      </div><div class="gal-meta"><span><a href="${urlOf(a) || '#'}" target="_blank" rel="noopener">${esc(a.filename)}</a> <small>· ${sizeOf(a)}</small></span><small>${i + 1} / ${atts.length}</small></div>
       <div class="gal-thumbs">${atts.map((x, n) => `<button data-i="${n}" class="${n === i ? 'on' : ''}"><b>${esc(extOf(x))}</b>${esc(x.filename)}</button>`).join('')}</div>`;
-    $('[data-stage]', root).innerHTML = previewHtml(a, urlOf(a));
-    $$('[data-act]', root).forEach((b) => (b.onclick = () => {
-      if (b.dataset.act === 'zoom') return openLightbox(atts, i, (n) => { i = n; draw(); });
-      i = (i + (b.dataset.act === 'next' ? 1 : -1) + atts.length) % atts.length; draw();
+    const stage = $('[data-stage]', root);
+    stage.innerHTML = previewHtml(a, urlOf(a));
+    const img = $('img', stage);
+    const apply = () => { if (img) { img.style.transform = `scale(${ZOOMS[zi]})`; stage.classList.toggle('zoomed', zi > 0); } };
+    if (img) {
+      stage.onclick = () => { zi = (zi + 1) % ZOOMS.length; apply(); };
+      stage.onmousemove = (e) => {   // při přiblížení se obrázek posouvá s myší
+        if (!zi) return;
+        const r = stage.getBoundingClientRect();
+        img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+      };
+    }
+    $$('[data-act]', root).forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      const act = b.dataset.act;
+      if (act === 'in') { zi = Math.min(zi + 1, ZOOMS.length - 1); return apply(); }
+      if (act === 'out') { zi = Math.max(zi - 1, 0); return apply(); }
+      i = (i + (act === 'next' ? 1 : -1) + atts.length) % atts.length; zi = 0; draw();
     }));
-    $$('.gal-thumbs button', root).forEach((b) => (b.onclick = () => { i = +b.dataset.i; draw(); }));
+    $$('.gal-thumbs button', root).forEach((b) => (b.onclick = () => { i = +b.dataset.i; zi = 0; draw(); }));
   };
   draw();
 }
 
-/** Celoobrazovkový náhled s listováním (šipky, Esc). */
-export async function openLightbox(atts, start = 0, onChange = () => {}) {
-  let i = start;
-  const urlOf = await signedUrls(atts);
-  const box = document.createElement('div');
-  box.className = 'lightbox';
-  document.body.appendChild(box);
-  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
-  const step = (d) => { i = (i + d + atts.length) % atts.length; onChange(i); draw(); };
-  const onKey = (e) => {
-    if (e.key === 'Escape') close();
-    else if (atts.length > 1 && e.key === 'ArrowRight') step(1);
-    else if (atts.length > 1 && e.key === 'ArrowLeft') step(-1);
-  };
-  document.addEventListener('keydown', onKey);
-  box.onclick = (e) => { if (e.target === box) close(); };
-  function draw() {
-    const a = atts[i];
-    box.innerHTML = `<div class="in"><div class="bar"><span><b>${esc(a.filename)}</b> <span class="mut">· ${sizeOf(a)} · ${i + 1} / ${atts.length}</span></span><button aria-label="Zavřít" data-act="close">✕</button></div>
-      <div style="position:relative">${galleryShell(atts, i, true)}</div>
-      <div class="gal-thumbs" style="margin-top:12px">${atts.map((x, n) => `<button data-i="${n}" class="${n === i ? 'on' : ''}" style="color:#fff"><b>${esc(extOf(x))}</b>${esc(x.filename)}</button>`).join('')}</div></div>`;
-    $('[data-stage]', box).innerHTML = previewHtml(a, urlOf(a));
-    $('[data-act=close]', box).onclick = close;
-    $$('.gal-nav', box).forEach((b) => (b.onclick = () => step(b.dataset.act === 'next' ? 1 : -1)));
-    $$('.gal-thumbs button', box).forEach((b) => (b.onclick = () => { i = +b.dataset.i; onChange(i); draw(); }));
-  }
-  draw();
+/** Příloha u komentáře: otevře se v novém panelu prohlížeče. */
+export async function openAttachment(a) {
+  const urlOf = await signedUrls([a]);
+  const u = urlOf(a);
+  if (u) window.open(u, '_blank', 'noopener'); else toast('Přílohu se nepodařilo otevřít.', true);
 }
