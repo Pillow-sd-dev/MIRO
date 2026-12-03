@@ -27,6 +27,7 @@ export const STAFF_ROLES = ['solver', 'lead', 'admin'];
           column     'description' | 'place' = uloží se do sloupce ticketu
                      (kvůli hledání a reportům), jinak do tickets.fields
    title(v)  vrací část názvu za názvem kategorie; v = hodnoty formuláře.
+   fullTitle true = title(v) je celý název ticketu (bez názvu kategorie).
    Přílohy jsou u všech kategorií nepovinné.
    -------------------------------------------------------------------------- */
 
@@ -66,7 +67,7 @@ export const FORMS = {
   },
   'Oprava údajů klienta': {
     fields: [
-      ID_SMLOUVY, K_DATU('Změnit k datu', 'date-from'),
+      { ...ID_SMLOUVY, label: 'ID smlouvy nebo klienta' }, K_DATU('Změnit k datu', 'date-from'),
       { key: 'reason', label: 'Důvod změny', type: 'select', required: true, options: ['Nesprávně zjednáno', 'Změna u klienta'] },
       POPIS(false),
     ],
@@ -86,11 +87,11 @@ export const FORMS = {
     title: (v) => `${v.contract_id} · k ${fmtVal(v.valid_from)}`,
   },
   'Změna auta': {
-    fields: [{ ...ID_SMLOUVY, hint: ID_HINT }, K_DATU(), POPIS(true)],
+    fields: [ID_SMLOUVY, K_DATU(), POPIS(true)],
     title: (v) => `${v.contract_id} · k ${fmtVal(v.valid_from)}`,
   },
   'Změna rizikovka': {
-    fields: [{ ...ID_SMLOUVY, hint: ID_HINT }, K_DATU(), POPIS(true)],
+    fields: [ID_SMLOUVY, K_DATU(), POPIS(true)],
     title: (v) => `${v.contract_id} · k ${fmtVal(v.valid_from)}`,
   },
   'Chyba v Sirael': {
@@ -110,11 +111,13 @@ export const FORMS = {
     title: (v) => `${v.operator} · ${v.env}`,
   },
   'Jiné': {
+    fullTitle: true, // Název z formuláře se stane celým názvem ticketu (bez názvu kategorie)
     fields: [
+      { key: 'name', label: 'Název', type: 'text', required: true, placeholder: 'Stručný název problému' },
       POPIS(true),
       { key: 'place', column: 'place', label: 'Místo problému', type: 'text', required: true, placeholder: 'např. nSure, telefon, pobočka partnera' },
     ],
-    title: (v) => clip(v.place || '', 60),
+    title: (v) => clip(v.name || '', 80),
   },
 };
 
@@ -125,5 +128,6 @@ export const formFor = (categoryName) => FORMS[categoryName] || DEFAULT_FORM;
 /** Název ticketu: „Kategorie · shrnutí“. */
 export function buildTitle(categoryName, values) {
   const tail = (formFor(categoryName).title(values) || '').replace(/(\s*·\s*){2,}/g, ' · ').replace(/^(\s*·\s*)+|(\s*·\s*)+$/g, '').trim();
-  return tail && !/undefined/.test(tail) ? `${categoryName} · ${tail}` : categoryName;
+  if (tail && !/undefined/.test(tail)) return formFor(categoryName).fullTitle ? tail : `${categoryName} · ${tail}`;
+  return categoryName;
 }
