@@ -1,7 +1,7 @@
 /* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
-import { BUCKET, MAX_FILE_BYTES } from './config.js';
-import { sb, state } from './state.js';
-import { $, $$, esc, toast } from './util.js';
+import { BUCKET, MAX_FILE_BYTES } from './config.js?v=4';
+import { sb, state } from './state.js?v=4';
+import { $, $$, esc, toast } from './util.js?v=4';
 
 /* ---------- příprava a nahrání ---------- */
 const safeName = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
@@ -65,45 +65,81 @@ const kindOf = (a) => (/^image\//.test(a.mime_type || '') ? 'img' : a.mime_type 
 const extOf = (a) => ({ img: 'IMG', pdf: 'PDF' }[kindOf(a)] || (a.filename.split('.').pop() || 'SOUBOR').toUpperCase().slice(0, 4));
 const sizeOf = (a) => Math.round((a.size_bytes || 0) / 1024) + ' kB';
 
-function previewHtml(a, url) {
-  if (!url) return '<div class="gal-file"><small>Načítám…</small></div>';
-  const k = kindOf(a);
-  if (k === 'img') return `<img src="${url}" alt="${esc(a.filename)}">`;
-  if (k === 'pdf') return `<iframe src="${url}" title="${esc(a.filename)}"></iframe>`;
-  return `<div class="gal-file"><b>${esc(extOf(a))}</b><span>${esc(a.filename)}</span><a href="${url}" target="_blank" rel="noopener">Stáhnout / otevřít</a></div>`;
+/* PDF se kreslí přes pdf.js (jen stránky pod sebou, bez panelu miniatur a nástrojů),
+   posuvník je náš vlastní. Když se knihovna nenačte, použije se vestavěný prohlížeč PDF. */
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
+const MAX_PDF_PAGES = 40;
+let pdfLib;
+const loadPdfJs = () => (pdfLib ||= import(PDFJS + '/build/pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS + '/build/pdf.worker.min.mjs'; return m; }));
+const pdfDocs = new Map();
+let renderToken = 0;
+
+async function renderPdf(stage, url, factor) {
+  const token = ++renderToken;
+  stage.innerHTML = '<div class="gal-file"><small>Načítám dokument…</small></div>';
+  try {
+    const lib = await loadPdfJs();
+    if (!pdfDocs.has(url)) pdfDocs.set(url, await lib.getDocument(url).promise);
+    const doc = pdfDocs.get(url);
+    const width = Math.max(200, (stage.clientWidth - 12) * factor);
+    const box = document.createElement('div');
+    box.className = 'pdf-pages';
+    stage.replaceChildren(box);
+    for (let n = 1; n <= Math.min(doc.numPages, MAX_PDF_PAGES); n++) {
+      if (token !== renderToken) return;                 // mezitím se přepnula příloha / zoom
+      const page = await doc.getPage(n);
+      const k = width / page.getViewport({ scale: 1 }).width, dpr = window.devicePixelRatio || 1;
+      const vp = page.getViewport({ scale: k * dpr });
+      const canvas = document.createElement('canvas');
+      canvas.width = vp.width; canvas.height = vp.height;
+      canvas.style.width = width + 'px'; canvas.style.height = vp.height / dpr + 'px';
+      box.appendChild(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch {
+    if (token === renderToken) stage.innerHTML = `<iframe src="${url}#toolbar=0&navpanes=0&view=FitH" title="Dokument"></iframe>`;
+  }
 }
 
-/* ---------- galerie: jeden náhled s přibližováním (klik / +, −) ---------- */
+/* ---------- galerie: jeden náhled, zoom (klik na obrázek, +, −), posuvník ---------- */
 const ZOOMS = [1, 2, 3.5];
 
-/** Vykreslí galerii do `root`: náhled, šipky při více přílohách, ovládání zoomu, miniatury. */
+/** Vykreslí galerii do `root`: náhled, šipky při více přílohách, zoom, miniatury. */
 export async function mountGallery(root, atts) {
   let i = 0, zi = 0;
   const urlOf = await signedUrls(atts);
+
+  const showPreview = (stage, a) => {
+    const url = urlOf(a), kind = kindOf(a);
+    if (!url) { stage.innerHTML = '<div class="gal-file"><small>Načítám…</small></div>'; return; }
+    if (kind === 'pdf') return renderPdf(stage, url, ZOOMS[zi]);
+    if (kind === 'img') {
+      stage.innerHTML = `<img src="${url}" alt="${esc(a.filename)}">`;
+      const img = $('img', stage);
+      img.className = zi ? 'zoomed' : '';
+      img.style.width = zi ? ZOOMS[zi] * 100 + '%' : '';
+      stage.onclick = () => { zi = (zi + 1) % ZOOMS.length; showPreview(stage, a); };
+      return;
+    }
+    stage.innerHTML = `<div class="gal-file"><b>${esc(extOf(a))}</b><span>${esc(a.filename)}</span><a href="${url}" target="_blank" rel="noopener">Stáhnout / otevřít</a></div>`;
+  };
+
   const draw = () => {
-    const a = atts[i], multi = atts.length > 1, isImg = kindOf(a) === 'img';
-    root.innerHTML = `<div class="gal-wrap"><div class="gal-stage ${isImg ? 'zoomable' : ''}" data-stage></div>
+    const a = atts[i], multi = atts.length > 1, zoomable = kindOf(a) !== 'file';
+    root.innerHTML = `<div class="gal-wrap"><div class="gal-stage ${kindOf(a) === 'img' ? 'zoomable' : ''}" data-stage></div>
       ${multi ? '<button class="gal-nav prev" data-act="prev" aria-label="Předchozí příloha">‹</button><button class="gal-nav next" data-act="next" aria-label="Další příloha">›</button>' : ''}
-      ${isImg ? '<div class="gal-zoom"><button data-act="out" aria-label="Oddálit">−</button><button data-act="in" aria-label="Přiblížit">+</button></div>' : ''}
+      ${zoomable ? '<div class="gal-zoom"><button data-act="out" aria-label="Oddálit">−</button><button data-act="in" aria-label="Přiblížit">+</button></div>' : ''}
       </div><div class="gal-meta"><span><a href="${urlOf(a) || '#'}" target="_blank" rel="noopener">${esc(a.filename)}</a> <small>· ${sizeOf(a)}</small></span><small>${i + 1} / ${atts.length}</small></div>
       <div class="gal-thumbs">${atts.map((x, n) => `<button data-i="${n}" class="${n === i ? 'on' : ''}"><b>${esc(extOf(x))}</b>${esc(x.filename)}</button>`).join('')}</div>`;
     const stage = $('[data-stage]', root);
-    stage.innerHTML = previewHtml(a, urlOf(a));
-    const img = $('img', stage);
-    const apply = () => { if (img) { img.style.transform = `scale(${ZOOMS[zi]})`; stage.classList.toggle('zoomed', zi > 0); } };
-    if (img) {
-      stage.onclick = () => { zi = (zi + 1) % ZOOMS.length; apply(); };
-      stage.onmousemove = (e) => {   // při přiblížení se obrázek posouvá s myší
-        if (!zi) return;
-        const r = stage.getBoundingClientRect();
-        img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
-      };
-    }
+    showPreview(stage, a);
     $$('[data-act]', root).forEach((b) => (b.onclick = (e) => {
       e.stopPropagation();
       const act = b.dataset.act;
-      if (act === 'in') { zi = Math.min(zi + 1, ZOOMS.length - 1); return apply(); }
-      if (act === 'out') { zi = Math.max(zi - 1, 0); return apply(); }
+      if (act === 'in' || act === 'out') {
+        zi = Math.max(0, Math.min(ZOOMS.length - 1, zi + (act === 'in' ? 1 : -1)));
+        return showPreview(stage, a);
+      }
       i = (i + (act === 'next' ? 1 : -1) + atts.length) % atts.length; zi = 0; draw();
     }));
     $$('.gal-thumbs button', root).forEach((b) => (b.onclick = () => { i = +b.dataset.i; zi = 0; draw(); }));

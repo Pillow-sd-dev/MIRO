@@ -1,9 +1,9 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS } from './config.js';
-import { formFor, fmtVal } from './config.js';
-import { sb, state, go, isStaff, staffList } from './state.js';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js';
-import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js';
+import { STATUS } from './config.js?v=4';
+import { formFor, fmtVal } from './config.js?v=4';
+import { sb, state, go, isStaff, staffList } from './state.js?v=4';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js?v=4';
+import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js?v=4';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];

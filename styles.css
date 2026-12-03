@@ -32,6 +32,7 @@
   --st-done-bg: #16382A; --st-done-fg: #7DE2A8;
   --int-bg: #2A1F10; --int-line: #6B4A1E; --int-tag-bg: #6B4A1E; --int-tag-fg: #FFE0B0;
   --err: #FF8573; --ok: #7DE2A8;
+  --sb: rgba(255,133,115,.30); --sb-hover: rgba(255,133,115,.55);
   --r-panel: 18px; --r-ctl: 12px;
   color-scheme: dark;
 }
@@ -48,6 +49,7 @@
   --st-done-bg: #D7F3E3; --st-done-fg: #14633D;
   --int-bg: #FFF6DB; --int-line: #F0D78A; --int-tag-bg: #F7DE8F; --int-tag-fg: #5A3D00;
   --err: #B42318; --ok: #14633D;
+  --sb: rgba(106,99,100,.38); --sb-hover: rgba(200,50,30,.55);
   color-scheme: light;
 }
 
@@ -66,6 +68,13 @@ h2 { font-size: 18px; font-weight: 700; }
 h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
 small, .mut { color: var(--mut); }
 a { color: var(--acc-link); }
+
+/* Tenké posuvníky v tlumené barvě z palety */
+* { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--sb); border-radius: 8px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--sb-hover); }
 [hidden] { display: none !important; }
 
 /* 3. Komponenty ------------------------------------------------------------ */
@@ -205,9 +214,12 @@ main { padding: 24px 28px; max-width: 1560px; margin: 0 auto; }
 
 /* 5. Přílohy ---------------------------------------------------------------- */
 .gal-wrap { position: relative; }
-.gal-stage { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-ctl); overflow: hidden; background: var(--surf2); box-shadow: 0 0 0 1px var(--line); }
+.gal-stage { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-ctl); overflow: auto; background: var(--surf2); box-shadow: 0 0 0 1px var(--line); }
 .gal-stage.zoomable { cursor: zoom-in; } .gal-stage.zoomed { cursor: zoom-out; }
-.gal-stage img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform .15s ease-out; user-select: none; }
+.gal-stage img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
+.gal-stage img.zoomed { height: auto; max-width: none; object-fit: initial; }
+.pdf-pages { display: grid; justify-content: start; gap: 8px; padding: 6px; }
+.pdf-pages canvas { display: block; background: #fff; border-radius: 4px; max-width: none; }
 .gal-stage iframe { width: 100%; height: 100%; border: 0; background: #fff; }
 .gal-file { height: 100%; display: grid; place-content: center; gap: 8px; text-align: center; color: var(--mut); }
 .gal-file b { font-family: Orbitron, Roboto, sans-serif; font-size: 28px; color: var(--acc-link); }
