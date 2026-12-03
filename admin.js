@@ -1,0 +1,52 @@
+/* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
+import { ROLE, STAFF_ROLES } from './config.js';
+import { sb, state } from './state.js';
+import { $, $$, esc, options, toast } from './util.js';
+
+const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
+  const val = el.type === 'checkbox' ? el.checked : (el.value || null);
+  const { error } = await sb.from(table).update({ [el.dataset.f]: val }).eq(key, el.closest('tr').dataset[rowAttr]);
+  toast(error ? error.message : 'Uloženo.', !!error);
+  if (!error && table === 'categories') {
+    const r = await sb.from('categories').select('*').eq('active', true).order('sort_order');
+    state.cats = r.data || state.cats;
+  }
+}));
+
+export async function renderAdmin() {
+  $('#main').innerHTML = '<div class="panel card"><small>Načítám…</small></div>';
+  const [u, g, p, c] = await Promise.all([
+    sb.from('allowed_users').select('*').order('created_at'), sb.from('groups').select('*').order('name'),
+    sb.from('profiles').select('email'), sb.from('categories').select('*').order('sort_order'),
+  ]);
+  const registered = new Set((p.data || []).map((x) => x.email)), groups = g.data || [], users = u.data || [];
+  const staffEmails = users.filter((x) => STAFF_ROLES.includes(x.role) && x.active).map((x) => [x.email, x.full_name]);
+  const field = (label, ctl) => `<div class="field" style="margin:0"><div class="lbl">${label}</div><div class="ctl">${ctl}</div></div>`;
+
+  $('#main').innerHTML = `<div class="panel card"><h1 style="font-size:20px;margin-bottom:16px">Uživatelé</h1>
+    <div class="tw"><table id="tu"><thead><tr><th>E-mail</th><th>Jméno</th><th>Role</th><th>Skupina (při registraci)</th><th>Aktivní</th><th>Registrován</th></tr></thead><tbody>
+    ${users.map((x) => `<tr data-e="${esc(x.email)}"><td>${esc(x.email)}</td><td>${esc(x.full_name)}</td>
+      <td><select data-f="role">${options(Object.entries(ROLE), x.role)}</select></td>
+      <td><select data-f="default_group_id"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), x.default_group_id)}</select></td>
+      <td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td><td>${registered.has(x.email) ? 'ano' : 'ne'}</td></tr>`).join('')}</tbody></table></div>
+    <h3 style="margin:22px 0 10px">Přidat uživatele</h3><div class="grid">
+      ${field('E-mail', '<input id="ae" type="email">')}${field('Jméno', '<input id="an">')}
+      ${field('Role', `<select id="ar">${options(Object.entries(ROLE), 'requester')}</select>`)}
+      ${field('Skupina', `<select id="ag"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), groups[0]?.id)}</select>`)}</div>
+    <button id="aadd" class="btn btn-primary">Přidat</button><div id="am" class="msg"></div>
+    <h1 style="font-size:20px;margin:32px 0 16px">Kategorie a automatické přidělení</h1>
+    <div class="tw"><table id="tc"><thead><tr><th>Kategorie</th><th>Automaticky přidělit</th><th>Aktivní</th></tr></thead><tbody>
+    ${(c.data || []).map((x) => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><select data-f="default_assignee_email"><option value="">— nikomu (fronta skupiny) —</option>${options(staffEmails, x.default_assignee_email)}</select></td><td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
+    <p><small>Změna role a aktivity se projeví hned. Skupina se přiřadí při první registraci uživatele. Povinnost polí formulářů se nastavuje v souboru config.js.</small></p></div>`;
+
+  saveOn('#tu', 'e', 'allowed_users', 'email');
+  saveOn('#tc', 'c', 'categories', 'id');
+  $('#aadd').onclick = async () => {
+    const email = $('#ae').value.trim().toLowerCase(), full_name = $('#an').value.trim();
+    if (!email || !full_name) { $('#am').textContent = 'Vyplňte e-mail a jméno.'; return; }
+    const { error } = await sb.from('allowed_users').insert({ email, full_name, role: $('#ar').value, default_group_id: $('#ag').value || null });
+    if (error) { $('#am').textContent = error.message; return; }
+    toast('Uživatel přidán, může se zaregistrovat přes „První přihlášení“.');
+    renderAdmin();
+  };
+}

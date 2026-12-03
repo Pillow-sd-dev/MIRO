@@ -1,0 +1,188 @@
+/* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
+import { STATUS } from './config.js';
+import { formFor, fmtVal } from './config.js';
+import { sb, state, go, isStaff, staffList } from './state.js';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js';
+import { addFiles, uploadFiles, renderChips, mountGallery, openLightbox } from './attachments.js';
+
+export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
+let tickets = [];
+let commentFiles = [];
+
+/* ---------- pohled: seznam + detail ---------- */
+export function renderTickets() {
+  const F = state.filters;
+  $('#main').innerHTML = `<div class="split ${state.selId ? 'show-detail' : ''}" id="split">
+    <aside class="list panel"><div class="filters">
+      <input id="fq" placeholder="Hledat: název, popis, komentáře, T-0001…" value="${esc(F.q)}">
+      <div class="row"><select id="fs">${options([['active', 'Aktivní'], ['all', 'Všechny'], ...Object.entries(STATUS)], F.status)}</select>
+      <select id="fc"><option value="">Všechny kategorie</option>${options(state.cats.map((c) => [c.id, c.name]), F.cat)}</select></div>
+      ${isStaff() ? `<select id="fscope">${options([['all', 'Všechny tickety'], ['mine', 'Moje přidělené'], ['unassigned', 'Nepřidělené']], F.scope)}</select>` : ''}
+    </div><div id="items" class="items"></div></aside>
+    <section class="detail panel" id="detail"><div class="empty">Vyberte ticket ze seznamu</div></section></div>`;
+  $('#fq').oninput = debounce((e) => { F.q = e.target.value; loadTickets(); }, 300);
+  $('#fs').onchange = (e) => { F.status = e.target.value; loadTickets(); };
+  $('#fc').onchange = (e) => { F.cat = e.target.value; loadTickets(); };
+  if ($('#fscope')) $('#fscope').onchange = (e) => { F.scope = e.target.value; loadTickets(); };
+  loadTickets();
+  if (state.selId) loadDetail();
+}
+
+/* ---------- seznam ---------- */
+export async function loadTickets() {
+  const F = state.filters;
+  let q = sb.from('tickets').select(TICKET_SELECT).order('created_at', { ascending: false }).limit(300);
+  if (F.status === 'active') q = q.in('status', ['new', 'in_progress']); else if (F.status !== 'all') q = q.eq('status', F.status);
+  if (F.cat) q = q.eq('category_id', F.cat);
+  if (isStaff()) {
+    if (F.scope === 'mine') q = q.eq('assignee_id', state.me.id);
+    if (F.scope === 'unassigned') q = q.is('assignee_id', null);
+  }
+  const s = F.q.trim().replace(/[,()*\\]/g, ' ').trim();
+  if (s) {
+    let or = `title.ilike.%${s}%,description.ilike.%${s}%,place.ilike.%${s}%`;
+    const m = s.match(/^t?-?0*(\d+)$/i);
+    if (m) or += `,number.eq.${m[1]}`;
+    const { data: cm } = await sb.from('ticket_comments').select('ticket_id').ilike('body', `%${s}%`).limit(200);
+    const ids = [...new Set((cm || []).map((x) => x.ticket_id))];
+    if (ids.length) or += `,id.in.(${ids.join(',')})`;
+    q = q.or(or);
+  }
+  const { data, error } = await q;
+  if (error) return toast(error.message, true);
+  tickets = data || [];
+  drawList();
+}
+
+const summary = (t) => {
+  const cat = t.category?.name || '';
+  const tail = (t.title || '').replace(cat + ' · ', '');
+  return tail && tail !== cat ? tail : (t.description || '').replace(/\s+/g, ' ');
+};
+
+function drawList() {
+  const el = $('#items');
+  if (!el) return;
+  el.innerHTML = tickets.length ? tickets.map((t) => `<button class="item ${t.id === state.selId ? 'sel' : ''}" data-id="${t.id}">
+    <div class="l1"><span>${code(t.number)} · ${esc(t.category?.name)}</span><span class="st ${t.status}">${STATUS[t.status]}</span></div>
+    <div class="l2">${esc(summary(t))}</div>
+    <div class="l3"><span>${esc(t.requester?.full_name)}${t.assignee ? ' → ' + esc(t.assignee.full_name) : ''}</span><span>${fmt(t.created_at)}</span></div></button>`).join('')
+    : '<div class="empty">Žádné tickety</div>';
+  $$('.item', el).forEach((i) => (i.onclick = () => {
+    state.selId = i.dataset.id; commentFiles = [];
+    $('#split').classList.add('show-detail'); drawList(); loadDetail();
+  }));
+}
+
+/* ---------- detail: stavební bloky ---------- */
+const metaCell = (k, v) => `<div><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`;
+
+/** Hodnoty polí formuláře jako buňky tabulky nahoře (podle konfigurace kategorie). */
+function formCells(t) {
+  const form = formFor(t.category?.name);
+  return form.fields
+    .filter((f) => !f.column && t.fields?.[f.key])
+    .map((f) => metaCell(f.label, esc(fmtVal(t.fields[f.key])))).join('');
+}
+const placeCell = (t) => {
+  if (!t.place) return '';
+  const f = formFor(t.category?.name).fields.find((x) => x.column === 'place');
+  return metaCell(f ? f.label : 'Místo sjednání', esc(t.place));
+};
+
+function infoTable(t) {
+  const assignee = isStaff()
+    ? `<select id="das"><option value="">— nepřidělen —</option>${options(staffList().map((p) => [p.id, p.full_name]), t.assignee_id)}</select>`
+    : esc(t.assignee?.full_name || 'zatím nepřidělen');
+  return `<div class="meta">
+    ${metaCell('Zadavatel', esc(t.requester?.full_name))}
+    ${metaCell('Řešitel', assignee)}
+    ${formCells(t)}${placeCell(t)}
+    ${metaCell('Vytvořeno', fmt(t.created_at))}
+    ${metaCell('Zahájeno řešení', fmt(t.started_at))}
+    ${metaCell('Dokončeno', fmt(t.completed_at))}
+    ${metaCell('Do zahájení', t.started_at ? dur(new Date(t.started_at) - new Date(t.created_at)) : '—')}
+    ${metaCell('Doba řešení', t.completed_at ? dur(new Date(t.completed_at) - new Date(t.created_at)) : '—')}
+  </div>`;
+}
+
+const statusControl = (t) => isStaff()
+  ? `<div class="seg" role="group" aria-label="Stav ticketu">${Object.entries(STATUS).map(([k, l]) => `<button data-st="${k}" class="${k === t.status ? 'on' : ''}">${l}</button>`).join('')}</div>`
+  : `<span class="st ${t.status}">${STATUS[t.status]}</span>`;
+
+const commentHtml = (m, atts) => `<div class="cm ${m.is_internal ? 'int' : ''}">
+  <div class="h"><span><b>${esc(m.author?.full_name)}</b>${m.is_internal ? '<span class="tag">interní</span>' : ''}</span><span>${fmt(m.created_at)}</span></div>
+  <div class="b">${esc(m.body)}</div>
+  ${atts.length ? `<div class="cm-atts">${atts.map((a, i) => `<button data-cm="${m.id}" data-i="${i}">📎 ${esc(a.filename)}</button>`).join('')}</div>` : ''}</div>`;
+
+/* ---------- detail ---------- */
+export async function loadDetail() {
+  const id = state.selId;
+  const keep = { text: $('#cbody')?.value, internal: $('#cint')?.checked };
+  const [t, c, a, h] = await Promise.all([
+    sb.from('tickets').select(TICKET_SELECT).eq('id', id).maybeSingle(),
+    sb.from('ticket_comments').select('*, author:profiles(full_name,role)').eq('ticket_id', id).order('created_at'),
+    sb.from('ticket_attachments').select('*').eq('ticket_id', id).order('created_at'),
+    sb.from('ticket_status_history').select('*, who:profiles(full_name)').eq('ticket_id', id).order('changed_at'),
+  ]);
+  const d = $('#detail');
+  if (!d || id !== state.selId) return;
+  if (!t.data) { d.innerHTML = '<div class="empty">Ticket nenalezen.</div>'; return; }
+  const k = t.data, all = a.data || [], ticketAtts = all.filter((x) => !x.comment_id), comments = c.data || [];
+  const attsOf = (cid) => all.filter((x) => x.comment_id === cid);
+
+  d.innerHTML = `
+    <div class="dhead"><div><button class="btn btn-ghost back" id="back">← Seznam</button>
+      <div class="code">${code(k.number)} · vytvořeno ${fmt(k.created_at)}</div><h1>${esc(k.title || k.category?.name)}</h1></div>${statusControl(k)}</div>
+    ${infoTable(k)}
+    <div class="body-row">
+      <div class="col-desc"><h3>Popis</h3><p class="desc">${esc(k.description) || '<span class="mut">Bez popisu.</span>'}</p></div>
+      ${ticketAtts.length ? `<div class="col-att"><h3>Přílohy · ${ticketAtts.length}</h3><div id="gal"></div></div>` : ''}
+    </div>
+    <h3>Historie stavů</h3>
+    <div class="hist">${(h.data || []).map((x) => `<div>${fmt(x.changed_at)} · ${x.from_status ? STATUS[x.from_status] + ' → ' : ''}<b>${STATUS[x.to_status]}</b> · ${esc(x.who?.full_name || '')}</div>`).join('')}</div>
+    <h3>Komunikace</h3>
+    ${comments.map((m) => commentHtml(m, attsOf(m.id))).join('') || '<small>Zatím bez komentářů.</small>'}
+    <div class="cform"><textarea id="cbody" rows="3" placeholder="Napište komentář… (screenshot vložíte přes Ctrl+V)"></textarea><div id="clist" class="chips" style="margin:0"></div>
+      <div class="bar"><button class="btn" id="cadd" type="button">Přiložit soubor</button><input id="cfile" type="file" multiple hidden>
+      ${isStaff() ? '<label><input type="checkbox" id="cint"> Interní poznámka (zadavatel ji neuvidí)</label>' : ''}<span class="spacer"></span><button id="csend" class="btn btn-primary">Odeslat</button></div></div>`;
+
+  if (keep.text) $('#cbody').value = keep.text;
+  if (keep.internal && $('#cint')) $('#cint').checked = true;
+  renderChips($('#clist'), commentFiles);
+  if (ticketAtts.length) mountGallery($('#gal'), ticketAtts);
+  bindDetail(k);
+  $$('[data-cm]', d).forEach((b) => (b.onclick = () => openLightbox(attsOf(b.dataset.cm), +b.dataset.i)));
+}
+
+async function updateTicket(id, patch) {
+  const { error } = await sb.from('tickets').update(patch).eq('id', id);
+  if (error) toast(error.message, true);
+  loadDetail(); loadTickets();
+}
+
+function bindDetail(k) {
+  const id = k.id;
+  $('#back').onclick = () => { state.selId = null; $('#split').classList.remove('show-detail'); drawList(); };
+  $$('[data-st]').forEach((b) => (b.onclick = () => updateTicket(id, { status: b.dataset.st })));
+  if ($('#das')) $('#das').onchange = (e) => updateTicket(id, { assignee_id: e.target.value || null });
+  $('#cadd').onclick = () => $('#cfile').click();
+  $('#cfile').onchange = async (e) => { await addFiles(commentFiles, [...e.target.files]); e.target.value = ''; renderChips($('#clist'), commentFiles); };
+  $('#csend').onclick = async () => {
+    const body = $('#cbody').value.trim();
+    if (!body && !commentFiles.length) return;
+    const btn = $('#csend'); btn.disabled = true;
+    const cid = crypto.randomUUID();
+    const { error } = await sb.from('ticket_comments').insert({ id: cid, ticket_id: id, author_id: state.me.id, body: body || '(příloha)', is_internal: !!$('#cint')?.checked });
+    if (error) { btn.disabled = false; return toast(error.message, true); }
+    await uploadFiles(id, cid, commentFiles); commentFiles = [];
+    loadDetail();
+  };
+}
+
+/** Vložení screenshotu (Ctrl+V) do komentáře. */
+export async function pasteIntoComment(files) {
+  await addFiles(commentFiles, files);
+  renderChips($('#clist'), commentFiles);
+}
+export const commentBoxFocused = () => document.activeElement?.id === 'cbody';
