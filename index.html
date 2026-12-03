@@ -210,7 +210,8 @@ function showRecovery() {
 async function boot() {
   const {data: {session}} = await sb.auth.getSession();
   if (!session) return showLogin();
-  const {data: p} = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  const {data: p, error: pe} = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  if (pe) return showLogin('in', 'Chyba načtení profilu: ' + pe.message);
   if (!p || !p.active) {
     await sb.auth.signOut();
     return showLogin('in', 'Účet nemá povolený přístup.');
