@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tickety – Pillow</title>
+<title>MIRO – Pillow</title>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--line:#e3e7ee;--txt:#18202e;--mut:#6b7587;--acc:#2455d6;--acc2:#e8eefc;--ok:#15803d;--warn:#b45309;--err:#b42318}
 *{box-sizing:border-box}
@@ -156,7 +156,7 @@ const staffList = () => profiles.filter(p => ['solver', 'lead', 'admin'].include
 /* ---------- přihlášení ---------- */
 function showLogin(mode = 'in', note = '') {
   app.innerHTML = `<div class="login"><div class="card">
-    <h2>Tickety <small>Pillow</small></h2>
+    <h2>MIRO <small>Pillow</small></h2>
     <div class="tabs"><button data-m="in" class="${mode === 'in' ? 'on' : ''}">Přihlášení</button><button data-m="up" class="${mode === 'up' ? 'on' : ''}">První přihlášení</button></div>
     <form id="lf">
       <label><span>E-mail</span><input id="le" type="email" required autocomplete="username"></label>
@@ -227,7 +227,7 @@ async function boot() {
   subscribe();
 }
 function shell() {
-  app.innerHTML = `<header class="top"><div class="brand">Tickety<small>Pillow</small></div><nav id="nav"></nav><div class="spacer"></div>
+  app.innerHTML = `<header class="top"><div class="brand">MIRO<small>Pillow</small></div><nav id="nav"></nav><div class="spacer"></div>
     <div class="bellwrap"><button id="bell" class="icon" title="Upozornění"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="badge" class="badge" hidden></span></button><div id="npanel" class="npanel" hidden></div></div>
     <div class="user">${esc(me.full_name)}<small>${ROLE[me.role]}</small></div><button id="out" class="ghost">Odhlásit</button></header><main id="main"></main>`;
   const items = [['tickets', 'Tickety'], ['new', '+ Nový ticket']];
@@ -516,7 +516,7 @@ function exportCsv() {
   const head = ['Číslo', 'Kategorie', 'Popis', 'Místo sjednání', 'Zadavatel', 'Řešitel', 'Stav', 'Vytvořeno', 'Zahájeno', 'Dokončeno', 'Do zahájení (min)', 'Doba řešení (min)'];
   const lines = reportRows.map(t => [code(t.number), t.category?.name, t.description, t.place, t.requester?.full_name, t.assignee?.full_name, ST[t.status], fmt(t.created_at), fmt(t.started_at), fmt(t.completed_at), min(t.created_at, t.started_at), min(t.created_at, t.completed_at)].map(c).join(';'));
   const blob = new Blob(['﻿' + [head.map(c).join(';'), ...lines].join('\r\n')], {type: 'text/csv;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tickety-${ymd(new Date())}.csv`; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `miro-${ymd(new Date())}.csv`; a.click();
 }
 
 /* ---------- správa (admin) ---------- */
