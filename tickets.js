@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES } from './config.js?v=14';
-import { formFor, fmtVal } from './config.js?v=14';
-import { sb, state, go, isStaff, staffList } from './state.js?v=14';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=14';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=14';
-import { attachMentions, MENTION_RE } from './mentions.js?v=14';
+import { STATUS, STAFF_ROLES } from './config.js?v=15';
+import { formFor, fmtVal } from './config.js?v=15';
+import { sb, state, go, isStaff, staffList } from './state.js?v=15';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=15';
+import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=15';
+import { attachMentions, MENTION_RE } from './mentions.js?v=15';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -229,6 +229,7 @@ function bindDetail(k) {
     if (error) { btn.disabled = false; return toast(error.message, true); }
     await uploadFiles(id, cid, commentFiles); commentFiles = [];
     kickEmails();
+    $('#cbody').value = '';                     // loadDetail by jinak obnovil rozepsaný text
     loadDetail();
   };
 }
