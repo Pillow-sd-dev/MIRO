@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=12';
-import { sb, state, go } from './state.js?v=12';
-import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=12';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=12';
+import { formFor, buildTitle } from './config.js?v=13';
+import { sb, state, go } from './state.js?v=13';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=13';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=13';
 
 let files = [];
 let catName = '';
@@ -57,6 +57,8 @@ export function renderNew() {
       <div class="lbl" style="font-weight:500">Kategorie problému <span class="star">*</span></div>
       <div class="cats" id="cats">${catButtons}</div>
       <div id="fields" class="fields"></div>
+      <div class="lbl" style="font-weight:500;margin:6px 0 4px">Název ticketu <small class="mut">– vytvoří se automaticky</small></div>
+      <div class="titlebox" id="ntitle" style="margin-bottom:22px">—</div>
       <div id="attblock" hidden>
         <div class="lbl" style="font-weight:500;margin-bottom:6px">Přílohy</div>
         <div id="drop" class="drop">Přetáhněte soubory, vložte screenshot přes Ctrl+V nebo <a id="npick">vyberte soubory</a><div style="font-size:12px;margin-top:4px">Maximálně 5 MB na soubor · obrázky, PDF, XLSX, DOCX</div><input type="file" id="nfile" multiple hidden></div>
@@ -64,15 +66,7 @@ export function renderNew() {
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px"><button id="nsubmit" class="btn btn-primary" style="padding:12px 30px">Odeslat ticket</button><button class="btn btn-ghost" id="ncancel">Zrušit</button></div>
         <div id="nmsg" class="msg"></div>
       </div>
-    </section>
-    <aside>
-      <div class="panel"><h2 style="font-size:16px;margin-bottom:8px">Název ticketu</h2>
-        <div class="mut" style="font-size:12px">Vytvoří se automaticky z kategorie a vyplněných údajů:</div><div class="titlebox" id="ntitle">—</div></div>
-      <div class="panel"><h2 style="font-size:16px;margin-bottom:12px">Co se stane po odeslání</h2><div class="steps">
-        <div><b>1</b><span>Řešitel dostane upozornění v aplikaci i e-mailem.</span></div>
-        <div><b>2</b><span>Stav sledujete přímo u ticketu: Nezahájeno, Probíhá, Dokončeno.</span></div>
-        <div><b>3</b><span>Doplňující informace si s řešitelem píšete v komentářích.</span></div></div></div>
-    </aside></div>`;
+    </section></div>`;
 
   $$('#cats button').forEach((b) => (b.onclick = () => {
     $$('#cats button').forEach((x) => x.classList.toggle('on', x === b));

@@ -1,7 +1,7 @@
 /* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
-import { ROLE, STAFF_ROLES } from './config.js?v=12';
-import { sb, state } from './state.js?v=12';
-import { $, $$, esc, options, toast } from './util.js?v=12';
+import { ROLE, STAFF_ROLES } from './config.js?v=13';
+import { sb, state } from './state.js?v=13';
+import { $, $$, esc, options, toast } from './util.js?v=13';
 
 const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
   if (el.dataset.f === 'prefix') el.value = el.value.trim().toUpperCase();
