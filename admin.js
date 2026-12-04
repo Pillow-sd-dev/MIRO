@@ -1,9 +1,10 @@
 /* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
-import { ROLE, STAFF_ROLES } from './config.js?v=11';
-import { sb, state } from './state.js?v=11';
-import { $, $$, esc, options, toast } from './util.js?v=11';
+import { ROLE, STAFF_ROLES } from './config.js?v=12';
+import { sb, state } from './state.js?v=12';
+import { $, $$, esc, options, toast } from './util.js?v=12';
 
 const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
+  if (el.dataset.f === 'prefix') el.value = el.value.trim().toUpperCase();
   const val = el.type === 'checkbox' ? el.checked : (el.value || null);
   const { error } = await sb.from(table).update({ [el.dataset.f]: val }).eq(key, el.closest('tr').dataset[rowAttr]);
   toast(error ? error.message : 'Uloženo.', !!error);
@@ -17,15 +18,15 @@ export async function renderAdmin() {
   $('#main').innerHTML = '<div class="panel card"><small>Načítám…</small></div>';
   const [u, g, p, c] = await Promise.all([
     sb.from('allowed_users').select('*').order('created_at'), sb.from('groups').select('*').order('name'),
-    sb.from('profiles').select('email'), sb.from('categories').select('*').order('sort_order'),
+    sb.from('profiles').select('email,nickname'), sb.from('categories').select('*').order('sort_order'),
   ]);
-  const registered = new Set((p.data || []).map((x) => x.email)), groups = g.data || [], users = u.data || [];
+  const registered = new Set((p.data || []).map((x) => x.email)), nicks = new Map((p.data || []).map((x) => [x.email, x.nickname])), groups = g.data || [], users = u.data || [];
   const staffEmails = users.filter((x) => STAFF_ROLES.includes(x.role) && x.active).map((x) => [x.email, x.full_name]);
   const field = (label, ctl) => `<div class="field" style="margin:0"><div class="lbl">${label}</div><div class="ctl">${ctl}</div></div>`;
 
   $('#main').innerHTML = `<div class="panel card"><h1 style="font-size:20px;margin-bottom:16px">Uživatelé</h1>
-    <div class="tw"><table id="tu"><thead><tr><th>E-mail</th><th>Jméno</th><th>Role</th><th>Skupina (při registraci)</th><th>Aktivní</th><th>Registrován</th></tr></thead><tbody>
-    ${users.map((x) => `<tr data-e="${esc(x.email)}"><td>${esc(x.email)}</td><td>${esc(x.full_name)}</td>
+    <div class="tw"><table id="tu"><thead><tr><th>E-mail</th><th>Jméno</th><th>Přezdívka</th><th>Role</th><th>Skupina (při registraci)</th><th>Aktivní</th><th>Registrován</th></tr></thead><tbody>
+    ${users.map((x) => `<tr data-e="${esc(x.email)}"><td>${esc(x.email)}</td><td>${esc(x.full_name)}</td><td>${esc(nicks.get(x.email) || '—')}</td>
       <td><select data-f="role">${options(Object.entries(ROLE), x.role)}</select></td>
       <td><select data-f="default_group_id"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), x.default_group_id)}</select></td>
       <td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td><td>${registered.has(x.email) ? 'ano' : 'ne'}</td></tr>`).join('')}</tbody></table></div>
@@ -35,14 +36,14 @@ export async function renderAdmin() {
       ${field('Skupina', `<select id="ag"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), groups[0]?.id)}</select>`)}
       <button id="aadd" class="btn btn-primary">Přidat</button></div><div id="am" class="msg"></div>
     <h1 style="font-size:20px;margin:32px 0 16px">Kategorie a automatické přidělení</h1>
-    <div class="tw"><table id="tc"><thead><tr><th>Kategorie</th><th>Automaticky přidělit</th><th>Aktivní</th></tr></thead><tbody>
-    ${(c.data || []).map((x) => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><select data-f="default_assignee_email"><option value="">— nikomu (fronta skupiny) —</option>${options(staffEmails, x.default_assignee_email)}</select></td><td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
+    <div class="tw"><table id="tc"><thead><tr><th>Kategorie</th><th>Písmeno ID</th><th>Automaticky přidělit</th><th>Aktivní</th></tr></thead><tbody>
+    ${(c.data || []).map((x) => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><input data-f="prefix" value="${esc(x.prefix)}" maxlength="3" style="width:64px;text-transform:uppercase" aria-label="Písmeno ID"></td><td><select data-f="default_assignee_email"><option value="">— nikomu (fronta skupiny) —</option>${options(staffEmails, x.default_assignee_email)}</select></td><td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
     <h3 style="margin:22px 0 10px">Přidat kategorii</h3><div class="addrow">
-      ${field('Název', '<input id="cn">')}
+      ${field('Název', '<input id="cn">')}${field('Písmeno ID', '<input id="cp" maxlength="3" placeholder="např. R" style="text-transform:uppercase">')}
       ${field('Skupina', `<select id="cg"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), groups[0]?.id)}</select>`)}
       ${field('Automaticky přidělit', `<select id="ca"><option value="">— nikomu —</option>${options(staffEmails, '')}</select>`)}
       <button id="cadd" class="btn btn-primary">Přidat</button></div><div id="cm" class="msg"></div>
-    <p><small>Změna role a aktivity se projeví hned. Skupina se přiřadí při první registraci uživatele. Nová kategorie má univerzální formulář; vlastní pole se nastavují v souboru config.js.</small></p></div>`;
+    <p><small>Změna role a aktivity se projeví hned. Skupina se přiřadí při první registraci uživatele. Písmeno ID určuje řadu ticketů (R-0001…); kategorie se stejným písmenem sdílejí jednu řadu, změna se týká jen nových ticketů. Nová kategorie má univerzální formulář; vlastní pole se nastavují v souboru config.js.</small></p></div>`;
 
   saveOn('#tu', 'e', 'allowed_users', 'email');
   saveOn('#tc', 'c', 'categories', 'id');
@@ -58,8 +59,10 @@ export async function renderAdmin() {
     const name = $('#cn').value.trim();
     if (!name) { $('#cm').textContent = 'Vyplňte název kategorie.'; return; }
     if ((c.data || []).some((x) => x.name.toLowerCase() === name.toLowerCase())) { $('#cm').textContent = 'Kategorie s tímto názvem už existuje.'; return; }
+    const prefix = $('#cp').value.trim().toUpperCase();
+    if (!/^[A-Z]{1,3}$/.test(prefix)) { $('#cm').textContent = 'Písmeno ID: 1–3 velká písmena (A–Z).'; return; }
     const sort_order = Math.max(0, ...(c.data || []).map((x) => x.sort_order || 0)) + 1;
-    const { error } = await sb.from('categories').insert({ name, sort_order, default_group_id: $('#cg').value || null, default_assignee_email: $('#ca').value || null, active: true });
+    const { error } = await sb.from('categories').insert({ name, prefix, sort_order, default_group_id: $('#cg').value || null, default_assignee_email: $('#ca').value || null, active: true });
     if (error) { $('#cm').textContent = error.message; return; }
     const r = await sb.from('categories').select('*').eq('active', true).order('sort_order');
     state.cats = r.data || state.cats;

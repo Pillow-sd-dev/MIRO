@@ -1,7 +1,7 @@
 /* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
-import { BUCKET, MAX_FILE_BYTES } from './config.js?v=11';
-import { sb, state } from './state.js?v=11';
-import { $, $$, esc, toast } from './util.js?v=11';
+import { BUCKET, MAX_FILE_BYTES } from './config.js?v=12';
+import { sb, state } from './state.js?v=12';
+import { $, $$, esc, toast } from './util.js?v=12';
 
 /* ---------- příprava a nahrání ---------- */
 const safeName = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
@@ -43,10 +43,67 @@ export async function uploadFiles(ticketId, commentId, files) {
   return failed;
 }
 
-/** Seznam vybraných souborů před odesláním (s možností odebrat). */
+/* ---------- náhledy 3 × 4 cm (obrázek, 1. strana PDF, jinak přípona) ---------- */
+const fileKind = (mime) => (/^image\//.test(mime || '') ? 'img' : mime === 'application/pdf' ? 'pdf' : 'file');
+const extName = (name) => ((name || '').split('.').pop() || 'SOUBOR').toUpperCase().slice(0, 4);
+
+/** Naplní dlaždici náhledem; `src` je URL nebo File. Chyby nechají jen štítek s příponou. */
+async function thumbInto(box, { mime, name, url, file }) {
+  const label = () => { box.innerHTML = `<b class="ext">${esc(extName(name))}</b>`; };
+  const kind = fileKind(mime);
+  try {
+    if (kind === 'img') {
+      const src = url || URL.createObjectURL(file);
+      box.innerHTML = `<img src="${src}" alt="" draggable="false">`;
+    } else if (kind === 'pdf') {
+      label();
+      const lib = await loadPdfJs();
+      const doc = await lib.getDocument(file ? { data: await file.arrayBuffer() } : url).promise;
+      const page = await doc.getPage(1), dpr = window.devicePixelRatio || 1;
+      const k = (box.clientWidth * dpr) / page.getViewport({ scale: 1 }).width;
+      const vp = page.getViewport({ scale: k });
+      const canvas = document.createElement('canvas');
+      canvas.width = vp.width; canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      box.replaceChildren(canvas);
+    } else label();
+  } catch { label(); }
+}
+
+/** Vybrané soubory před odesláním: dlaždice s náhledem a tlačítkem pro odebrání. */
 export function renderChips(el, list) {
-  el.innerHTML = list.map((f, i) => `<span class="chip">${f.type.startsWith('image/') ? `<img src="${URL.createObjectURL(f)}" alt="">` : ''}${esc(f.name)} <small>${Math.round(f.size / 1024)} kB</small><button type="button" data-i="${i}" aria-label="Odebrat přílohu ${esc(f.name)}">×</button></span>`).join('');
-  $$('button', el).forEach((b) => (b.onclick = () => { list.splice(+b.dataset.i, 1); renderChips(el, list); }));
+  el.innerHTML = list.map((f, i) => `<div class="tile"><div class="tbox" data-th="${i}"></div>
+    <div class="tname" title="${esc(f.name)}">${esc(f.name)}</div>
+    <button type="button" class="tx" data-i="${i}" aria-label="Odebrat přílohu ${esc(f.name)}">×</button></div>`).join('');
+  list.forEach((f, i) => thumbInto($(`[data-th="${i}"]`, el), { mime: f.type, name: f.name, file: f }));
+  $$('.tx', el).forEach((b) => (b.onclick = () => { list.splice(+b.dataset.i, 1); renderChips(el, list); }));
+}
+
+/** Přílohy u komentáře: dlaždice 3 × 4 cm; klik = stažení, šipka ↑ = přesun k přílohám ticketu. */
+export const tilesHtml = (atts, canMove) => atts.map((a) => `<div class="tile" data-a="${a.id}">
+  <button type="button" class="tbox" data-dl="${a.id}" title="Stáhnout: ${esc(a.filename)}"></button>
+  <div class="tname" title="${esc(a.filename)}">${esc(a.filename)}</div>
+  ${canMove(a) ? `<button type="button" class="tup" data-mv="${a.id}" title="Přesunout k přílohám ticketu" aria-label="Přesunout k přílohám ticketu">↑</button>` : ''}</div>`).join('');
+
+export async function mountTiles(root, atts, onMove) {
+  const urlOf = await signedUrls(atts);
+  atts.forEach((a) => {
+    const box = $(`[data-dl="${a.id}"]`, root);
+    if (!box) return;
+    thumbInto(box, { mime: a.mime_type, name: a.filename, url: urlOf(a) });
+    box.onclick = () => downloadAttachment(a);
+    const mv = $(`[data-mv="${a.id}"]`, root);
+    if (mv) mv.onclick = (e) => { e.stopPropagation(); mv.disabled = true; onMove(a); };
+  });
+}
+
+/** Stáhne soubor (ne jen otevře v novém panelu). */
+export async function downloadAttachment(a) {
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(a.storage_path, 300, { download: a.filename });
+  if (error || !data?.signedUrl) return toast('Přílohu se nepodařilo stáhnout.', true);
+  const l = document.createElement('a');
+  l.href = data.signedUrl; l.download = a.filename;
+  document.body.appendChild(l); l.click(); l.remove();
 }
 
 /* ---------- podepsané URL ---------- */

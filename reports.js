@@ -1,8 +1,8 @@
 /* MIRO – reporty: filtry, KPI, rozpady a export CSV. */
-import { STATUS, formFor, fmtVal } from './config.js?v=11';
-import { sb, state, go, staffList } from './state.js?v=11';
-import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=11';
-import { TICKET_SELECT } from './tickets.js?v=11';
+import { STATUS, formFor, fmtVal } from './config.js?v=12';
+import { sb, state, go, staffList } from './state.js?v=12';
+import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=12';
+import { TICKET_SELECT } from './tickets.js?v=12';
 
 let rows = [];
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -61,7 +61,7 @@ async function runReport() {
     <h3>Podle kategorie</h3>${bars(countBy((t) => t.category?.name || '—'))}
     <h3 style="margin-top:18px">Podle řešitele</h3>${bars(countBy((t) => t.assignee?.full_name || 'Nepřidělené'))}
     <h3 style="margin:18px 0 8px">Tickety (${rows.length})</h3><div class="tw"><table><thead><tr><th>Číslo</th><th>Název</th><th>Zadavatel</th><th>Řešitel</th><th>Stav</th><th>Vytvořeno</th><th>Zahájeno</th><th>Dokončeno</th></tr></thead><tbody>
-    ${rows.map((t) => `<tr class="lnk" data-id="${t.id}"><td>${code(t.number)}</td><td>${esc(t.title || t.category?.name)}</td><td>${esc(t.requester?.full_name)}</td><td>${esc(t.assignee?.full_name || '—')}</td><td><span class="st ${t.status}">${STATUS[t.status]}</span></td><td>${fmt(t.created_at)}</td><td>${fmt(t.started_at)}</td><td>${fmt(t.completed_at)}</td></tr>`).join('')}</tbody></table></div>`;
+    ${rows.map((t) => `<tr class="lnk" data-id="${t.id}"><td>${t.code}</td><td>${esc(t.title || t.category?.name)}</td><td>${esc(t.requester?.full_name)}</td><td>${esc(t.assignee?.full_name || '—')}</td><td><span class="st ${t.status}">${STATUS[t.status]}</span></td><td>${fmt(t.created_at)}</td><td>${fmt(t.started_at)}</td><td>${fmt(t.completed_at)}</td></tr>`).join('')}</tbody></table></div>`;
   $$('#rout tr.lnk').forEach((tr) => (tr.onclick = () => { state.selId = tr.dataset.id; state.filters.status = 'all'; go('tickets'); }));
 }
 
@@ -71,7 +71,7 @@ function exportCsv() {
   const fieldsText = (t) => formFor(t.category?.name).fields
     .filter((f) => !f.column && t.fields?.[f.key]).map((f) => `${f.label}: ${fmtVal(t.fields[f.key])}`).join(' | ');
   const head = ['Číslo', 'Kategorie', 'Název', 'Údaje z formuláře', 'Popis', 'Místo', 'Zadavatel', 'Řešitel', 'Stav', 'Vytvořeno', 'Zahájeno', 'Dokončeno', 'Do zahájení (min)', 'Doba řešení (min)'];
-  const lines = rows.map((t) => [code(t.number), t.category?.name, t.title, fieldsText(t), t.description, t.place, t.requester?.full_name, t.assignee?.full_name, STATUS[t.status],
+  const lines = rows.map((t) => [t.code, t.category?.name, t.title, fieldsText(t), t.description, t.place, t.requester?.full_name, t.assignee?.full_name, STATUS[t.status],
     fmt(t.created_at), fmt(t.started_at), fmt(t.completed_at), min(t.created_at, t.started_at), min(t.created_at, t.completed_at)].map(c).join(';'));
   const blob = new Blob(['﻿' + [head.map(c).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `miro-${ymd(new Date())}.csv`; a.click();

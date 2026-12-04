@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=11';
-import { sb, state, go } from './state.js?v=11';
-import { $, $$, esc, code, toast, ymd } from './util.js?v=11';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=11';
+import { formFor, buildTitle } from './config.js?v=12';
+import { sb, state, go } from './state.js?v=12';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=12';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=12';
 
 let files = [];
 let catName = '';
@@ -119,7 +119,8 @@ async function submit() {
   const { error } = await sb.from('tickets').insert(row);
   if (error) { btn.disabled = false; msg.textContent = error.message; return; }
   await uploadFiles(row.id, null, files);
-  const { data } = await sb.from('tickets').select('number').eq('id', row.id).maybeSingle();
-  toast(`Ticket ${data ? code(data.number) : ''} byl vytvořen.`);
+  kickEmails();
+  const { data } = await sb.from('tickets').select('code').eq('id', row.id).maybeSingle();
+  toast(`Ticket ${data ? data.code : ''} byl vytvořen.`);
   state.selId = row.id; state.filters.status = 'all'; go('tickets');
 }
