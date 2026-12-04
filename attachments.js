@@ -1,7 +1,7 @@
 /* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
-import { BUCKET, MAX_FILE_BYTES } from './config.js?v=13';
-import { sb, state } from './state.js?v=13';
-import { $, $$, esc, toast } from './util.js?v=13';
+import { BUCKET, MAX_FILE_BYTES } from './config.js?v=14';
+import { sb, state } from './state.js?v=14';
+import { $, $$, esc, toast } from './util.js?v=14';
 
 /* ---------- příprava a nahrání ---------- */
 const safeName = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
@@ -32,11 +32,12 @@ export async function uploadFiles(ticketId, commentId, files) {
   let failed = 0;
   for (const f of files) {
     const path = `${ticketId}/${crypto.randomUUID()}-${safeName(f.name || 'soubor')}`;
-    const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'application/octet-stream' });
+    const type = MIME_BY_EXT[extLower(f.name)] || f.type || 'application/octet-stream';
+    const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: type });
     if (up.error) { failed++; toast(`Nahrání „${f.name}“ selhalo: ${up.error.message}`, true); continue; }
     const { error } = await sb.from('ticket_attachments').insert({
       ticket_id: ticketId, comment_id: commentId, storage_path: path, filename: f.name || 'soubor',
-      size_bytes: f.size, mime_type: f.type, uploaded_by: state.me.id,
+      size_bytes: f.size, mime_type: type, uploaded_by: state.me.id,
     });
     if (error) { failed++; toast(error.message, true); }
   }
@@ -44,13 +45,21 @@ export async function uploadFiles(ticketId, commentId, files) {
 }
 
 /* ---------- náhledy 3 × 4 cm (obrázek, 1. strana PDF, jinak přípona) ---------- */
-const fileKind = (mime) => (/^image\//.test(mime || '') ? 'img' : mime === 'application/pdf' ? 'pdf' : 'file');
+/* Druhy příloh podle typu/přípony: img, pdf, doc (Word), sheet (Excel, CSV), text, file (jen stažení). */
+const KIND_BY_EXT = { docx: 'doc', xlsx: 'sheet', xls: 'sheet', xlsm: 'sheet', ods: 'sheet', csv: 'sheet', tsv: 'sheet', txt: 'text', md: 'text', log: 'text', json: 'text', xml: 'text' };
+const MIME_BY_EXT = {
+  txt: 'text/plain', log: 'text/plain', md: 'text/markdown', json: 'application/json', xml: 'text/xml', csv: 'text/csv', tsv: 'text/tab-separated-values',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword',
+};
+const extLower = (name) => String(name || '').split('.').pop().toLowerCase();
+const fileKind = (mime, name) => (/^image\//.test(mime || '') ? 'img' : mime === 'application/pdf' ? 'pdf' : KIND_BY_EXT[extLower(name)] || 'file');
 const extName = (name) => ((name || '').split('.').pop() || 'SOUBOR').toUpperCase().slice(0, 4);
 
 /** Naplní dlaždici náhledem; `src` je URL nebo File. Chyby nechají jen štítek s příponou. */
 async function thumbInto(box, { mime, name, url, file }) {
   const label = () => { box.innerHTML = `<b class="ext">${esc(extName(name))}</b>`; };
-  const kind = fileKind(mime);
+  const kind = fileKind(mime, name);
   try {
     if (kind === 'img') {
       const src = url || URL.createObjectURL(file);
@@ -66,6 +75,10 @@ async function thumbInto(box, { mime, name, url, file }) {
       canvas.width = vp.width; canvas.height = vp.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
       box.replaceChildren(canvas);
+    } else if (kind === 'text') {
+      label();
+      const buf = await (file ? file.slice(0, 600).arrayBuffer() : fetch(url).then((r) => r.arrayBuffer()));
+      box.innerHTML = `<pre class="snip">${esc(decodeText(buf.slice(0, 600)).slice(0, 420))}</pre>`;
     } else label();
   } catch { label(); }
 }
@@ -118,7 +131,7 @@ async function signedUrls(atts) {
 }
 
 /* ---------- náhled jedné přílohy ---------- */
-const kindOf = (a) => (/^image\//.test(a.mime_type || '') ? 'img' : a.mime_type === 'application/pdf' ? 'pdf' : 'file');
+const kindOf = (a) => fileKind(a.mime_type, a.filename);
 const extOf = (a) => ({ img: 'IMG', pdf: 'PDF' }[kindOf(a)] || (a.filename.split('.').pop() || 'SOUBOR').toUpperCase().slice(0, 4));
 const sizeOf = (a) => Math.round((a.size_bytes || 0) / 1024) + ' kB';
 
@@ -163,6 +176,82 @@ async function renderPdf(stage, url, factor, anchor) {
   }
 }
 
+/* ---------- Word, Excel, CSV a textové soubory (zpracování přímo v prohlížeči) ---------- */
+const MAMMOTH = 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+const SHEETJS = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const scripts = new Map();
+const loadScript = (src) => scripts.get(src) || scripts.set(src, new Promise((ok, fail) => {
+  const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => fail(new Error(src)); document.head.appendChild(el);
+})).get(src);
+
+/** UTF-8, a když to nejde (starší CSV z Excelu), Windows-1250. */
+function decodeText(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1250').decode(buf); }
+}
+
+const SAFE_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'STRONG', 'EM', 'B', 'I', 'U', 'SUB', 'SUP', 'BR', 'A', 'IMG', 'SPAN', 'DIV']);
+/** Vyčistí HTML z Wordu: jen povolené značky, odkazy http(s)/mailto, obrázky jen data:image. */
+function safeHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const walk = (node) => [...node.children].forEach((el) => {
+    if (!SAFE_TAGS.has(el.tagName)) { el.replaceWith(...[...el.childNodes]); return; }   // neznámá značka: ponechá se jen text
+    [...el.attributes].forEach((at) => {
+      const n = at.name, v = at.value;
+      const ok = (n === 'href' && /^(https?:|mailto:)/i.test(v)) || (n === 'src' && /^data:image\//i.test(v)) || n === 'colspan' || n === 'rowspan' || n === 'alt';
+      if (!ok) el.removeAttribute(n);
+    });
+    if (el.tagName === 'A') { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+    walk(el);
+  });
+  walk(doc.body);
+  return doc.body.innerHTML;
+}
+
+function sheetNode(wb) {
+  const root = document.createElement('div');
+  root.className = 'sheet-view zwrap';
+  const names = wb.SheetNames;
+  const draw = (n) => {
+    const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[names[n]], { header: 1, raw: false, defval: '' });
+    const cut = rows.length > 500, shown = rows.slice(0, 500).map((r) => r.slice(0, 60));
+    root.innerHTML = `${names.length > 1 ? `<div class="sheet-tabs">${names.map((nm, k) => `<button type="button" data-k="${k}" class="${k === n ? 'on' : ''}">${esc(nm)}</button>`).join('')}</div>` : ''}
+      <div class="sheet-scroll"><table class="sheet"><tbody>${shown.map((r, i) => `<tr>${r.map((c) => (i === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('') || '<tr><td>Prázdný list</td></tr>'}</tbody></table></div>
+      ${cut ? `<small class="mut">Zobrazeno prvních 500 z ${rows.length} řádků – celý soubor si stáhněte.</small>` : ''}`;
+    root.querySelectorAll('.sheet-tabs button').forEach((b) => (b.onclick = () => draw(+b.dataset.k)));
+  };
+  draw(0);
+  return root;
+}
+
+const textNode = (txt) => {
+  const pre = document.createElement('pre');
+  pre.className = 'txt-view zwrap';
+  pre.textContent = txt.length > 200000 ? txt.slice(0, 200000) + '\n… (zkráceno, celý soubor si stáhněte)' : txt;
+  return pre;
+};
+
+export async function renderOffice(stage, kind, url, name) {
+  const token = ++renderToken;
+  stage.innerHTML = '<div class="gal-file"><small>Načítám dokument…</small></div>';
+  try {
+    const buf = await (await fetch(url)).arrayBuffer();
+    let node;
+    if (kind === 'doc') {
+      if (extLower(name) !== 'docx') throw new Error('doc');
+      await loadScript(MAMMOTH);
+      const { value } = await window.mammoth.convertToHtml({ arrayBuffer: buf });
+      node = document.createElement('div'); node.className = 'doc-view zwrap'; node.innerHTML = safeHtml(value) || '<p class="mut">Dokument je prázdný.</p>';
+    } else if (kind === 'sheet') {
+      await loadScript(SHEETJS);
+      const isText = ['csv', 'tsv'].includes(extLower(name));
+      node = sheetNode(window.XLSX.read(isText ? decodeText(buf) : buf, { type: isText ? 'string' : 'array' }));
+    } else node = textNode(decodeText(buf));
+    if (token === renderToken) stage.replaceChildren(node);
+  } catch {
+    if (token === renderToken) stage.innerHTML = `<div class="gal-file"><b>${esc(extLower(name).toUpperCase())}</b><span>${esc(name)}</span><small>Náhled tohoto souboru není k dispozici.</small><a href="${url}" target="_blank" rel="noopener">Stáhnout / otevřít</a></div>`;
+  }
+}
+
 /** Poměrná poloha bodu pod kurzorem v celém obsahu (0–1) a zpět – drží zoom na místě kurzoru. */
 const pointAt = (stage, { cx, cy }) => ({
   x: (stage.scrollLeft + cx * stage.clientWidth) / stage.scrollWidth,
@@ -175,7 +264,7 @@ const scrollToPoint = (stage, p, { cx, cy }) => {
 
 /* ---------- galerie: jeden náhled, zoom (Ctrl + kolečko, klik, +, −), posuvník ---------- */
 const Z_MIN = 1, Z_MAX = 5;
-const clampZoom = (z) => Math.min(Z_MAX, Math.max(Z_MIN, z));
+const clampZoom = (z, min = Z_MIN) => Math.min(Z_MAX, Math.max(min, z));
 
 /** Vykreslí galerii do `root`: náhled, šipky při více přílohách, zoom, miniatury. */
 export async function mountGallery(root, atts) {
@@ -186,6 +275,7 @@ export async function mountGallery(root, atts) {
     const url = urlOf(a), kind = kindOf(a);
     if (!url) { stage.innerHTML = '<div class="gal-file"><small>Načítám…</small></div>'; return; }
     if (kind === 'pdf') return renderPdf(stage, url, z);
+    if (['doc', 'sheet', 'text'].includes(kind)) return renderOffice(stage, kind, url, a.filename).then(() => applyZwrap(stage));
     if (kind === 'img') {
       stage.innerHTML = `<img src="${url}" alt="${esc(a.filename)}">`;
       applyImageZoom(stage);
@@ -193,6 +283,9 @@ export async function mountGallery(root, atts) {
     }
     stage.innerHTML = `<div class="gal-file"><b>${esc(extOf(a))}</b><span>${esc(a.filename)}</span><a href="${url}" target="_blank" rel="noopener">Stáhnout / otevřít</a></div>`;
   };
+
+  /** Word/Excel/text se přibližují CSS zoomem (obsah se přeskládá, posuvníky zůstávají). */
+  const applyZwrap = (stage) => { const w = $('.zwrap', stage); if (w) w.style.zoom = z; };
 
   const applyImageZoom = (stage) => {
     const img = $('img', stage);
@@ -203,7 +296,7 @@ export async function mountGallery(root, atts) {
 
   /** Změní zoom a zachová bod pod kurzorem (nebo střed) na stejném místě. */
   const setZoom = (stage, a, next, cx = 0.5, cy = 0.5) => {
-    next = clampZoom(next);
+    next = clampZoom(next, kindOf(a) === 'sheet' ? 0.5 : Z_MIN);
     if (next === z) return;
     const anchor = { cx, cy };
     if (kindOf(a) === 'img') {
@@ -221,6 +314,8 @@ export async function mountGallery(root, atts) {
       applyImageZoom(stage);
       const s1 = shown();                                  // po překreslení rozložení: posun, aby bod zůstal pod kurzorem
       stage.scrollLeft += s1.left + fx * s1.w - mx; stage.scrollTop += s1.top + fy * s1.h - my;
+    } else if (['doc', 'sheet', 'text'].includes(kindOf(a))) {
+      z = next; applyZwrap(stage);
     } else {
       /* PDF: stránky se hned roztáhnou (CSS), ostrý překres přijde po dozvuku kolečka */
       const f = next / z, p = pointAt(stage, anchor);

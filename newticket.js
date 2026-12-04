@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=13';
-import { sb, state, go } from './state.js?v=13';
-import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=13';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=13';
+import { formFor, buildTitle } from './config.js?v=14';
+import { sb, state, go } from './state.js?v=14';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=14';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=14';
 
 let files = [];
 let catName = '';
@@ -61,7 +61,7 @@ export function renderNew() {
       <div class="titlebox" id="ntitle" style="margin-bottom:22px">—</div>
       <div id="attblock" hidden>
         <div class="lbl" style="font-weight:500;margin-bottom:6px">Přílohy</div>
-        <div id="drop" class="drop">Přetáhněte soubory, vložte screenshot přes Ctrl+V nebo <a id="npick">vyberte soubory</a><div style="font-size:12px;margin-top:4px">Maximálně 5 MB na soubor · obrázky, PDF, XLSX, DOCX</div><input type="file" id="nfile" multiple hidden></div>
+        <div id="drop" class="drop">Přetáhněte soubory, vložte screenshot přes Ctrl+V nebo <a id="npick">vyberte soubory</a><div style="font-size:12px;margin-top:4px">Maximálně 5 MB na soubor · obrázky, PDF, Word, Excel, CSV, TXT</div><input type="file" id="nfile" multiple hidden></div>
         <div id="nlist" class="chips"></div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px"><button id="nsubmit" class="btn btn-primary" style="padding:12px 30px">Odeslat ticket</button><button class="btn btn-ghost" id="ncancel">Zrušit</button></div>
         <div id="nmsg" class="msg"></div>
