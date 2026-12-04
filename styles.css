@@ -224,7 +224,9 @@ main { padding: 24px 28px; max-width: 1560px; margin: 0 auto; }
 .gal-stage { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-ctl); overflow: auto; background: var(--surf2); box-shadow: 0 0 0 1px var(--line); }
 .gal-stage.zoomable { cursor: zoom-in; } .gal-stage.zoomed { cursor: zoom-out; }
 .gal-stage img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
-.gal-stage img.zoomed { height: auto; max-width: none; object-fit: initial; }
+.gal-stage.zoomable { display: flex; }
+.gal-stage img { flex: none; }
+.gal-stage img.zoomed { height: auto; max-width: none; object-fit: initial; margin: auto; }
 .pdf-pages { display: grid; justify-content: start; gap: 8px; padding: 6px; }
 .pdf-pages canvas { display: block; background: #fff; border-radius: 4px; max-width: none; }
 .gal-stage iframe { width: 100%; height: 100%; border: 0; background: #fff; }

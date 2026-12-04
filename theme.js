@@ -1,5 +1,5 @@
 /* MIRO – přepínání tmavého / světlého režimu (výchozí: tmavý). */
-import { ICON } from './util.js?v=9';
+import { ICON } from './util.js?v=10';
 
 const KEY = 'miro-theme';
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };

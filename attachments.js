@@ -1,7 +1,7 @@
 /* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
-import { BUCKET, MAX_FILE_BYTES } from './config.js?v=9';
-import { sb, state } from './state.js?v=9';
-import { $, $$, esc, toast } from './util.js?v=9';
+import { BUCKET, MAX_FILE_BYTES } from './config.js?v=10';
+import { sb, state } from './state.js?v=10';
+import { $, $$, esc, toast } from './util.js?v=10';
 
 /* ---------- příprava a nahrání ---------- */
 const safeName = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
@@ -74,9 +74,9 @@ const loadPdfJs = () => (pdfLib ||= import(PDFJS + '/build/pdf.min.mjs').then((m
 const pdfDocs = new Map();
 let renderToken = 0;
 
-async function renderPdf(stage, url, factor) {
+async function renderPdf(stage, url, factor, anchor) {
   const token = ++renderToken;
-  stage.innerHTML = '<div class="gal-file"><small>Načítám dokument…</small></div>';
+  if (!anchor) stage.innerHTML = '<div class="gal-file"><small>Načítám dokument…</small></div>';
   try {
     const lib = await loadPdfJs();
     if (!pdfDocs.has(url)) pdfDocs.set(url, await lib.getDocument(url).promise);
@@ -84,7 +84,7 @@ async function renderPdf(stage, url, factor) {
     const width = Math.max(200, (stage.clientWidth - 12) * factor);
     const box = document.createElement('div');
     box.className = 'pdf-pages';
-    stage.replaceChildren(box);
+    if (!anchor) stage.replaceChildren(box);               // první vykreslení: stránky naskakují postupně
     for (let n = 1; n <= Math.min(doc.numPages, MAX_PDF_PAGES); n++) {
       if (token !== renderToken) return;                 // mezitím se přepnula příloha / zoom
       const page = await doc.getPage(n);
@@ -96,10 +96,25 @@ async function renderPdf(stage, url, factor) {
       box.appendChild(canvas);
       await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
     }
+    if (anchor && token === renderToken) {                 // zoom: ostrý překres se vymění za roztažený náhled beze skoku
+      const at = pointAt(stage, anchor);
+      stage.replaceChildren(box);
+      scrollToPoint(stage, at, anchor);
+    }
   } catch {
     if (token === renderToken) stage.innerHTML = `<iframe src="${url}#toolbar=0&navpanes=0&view=FitH" title="Dokument"></iframe>`;
   }
 }
+
+/** Poměrná poloha bodu pod kurzorem v celém obsahu (0–1) a zpět – drží zoom na místě kurzoru. */
+const pointAt = (stage, { cx, cy }) => ({
+  x: (stage.scrollLeft + cx * stage.clientWidth) / stage.scrollWidth,
+  y: (stage.scrollTop + cy * stage.clientHeight) / stage.scrollHeight,
+});
+const scrollToPoint = (stage, p, { cx, cy }) => {
+  stage.scrollLeft = p.x * stage.scrollWidth - cx * stage.clientWidth;
+  stage.scrollTop = p.y * stage.scrollHeight - cy * stage.clientHeight;
+};
 
 /* ---------- galerie: jeden náhled, zoom (Ctrl + kolečko, klik, +, −), posuvník ---------- */
 const Z_MIN = 1, Z_MAX = 5;
@@ -133,15 +148,30 @@ export async function mountGallery(root, atts) {
   const setZoom = (stage, a, next, cx = 0.5, cy = 0.5) => {
     next = clampZoom(next);
     if (next === z) return;
-    const r = stage.getBoundingClientRect();
-    const ax = (stage.scrollLeft + cx * r.width) / stage.scrollWidth, ay = (stage.scrollTop + cy * r.height) / stage.scrollHeight;
-    z = next;
+    const anchor = { cx, cy };
     if (kindOf(a) === 'img') {
+      const img = $('img', stage);
+      if (!img || !img.naturalWidth) return;
+      /* skutečně viditelný obrázek (při zoomu 1 je vycentrovaný uvnitř boxu – contain) */
+      const shown = () => {
+        const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+        const w = img.naturalWidth * k, h = img.naturalHeight * k;
+        return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, w, h };
+      };
+      const sr = stage.getBoundingClientRect(), mx = sr.left + cx * sr.width, my = sr.top + cy * sr.height;
+      const s0 = shown(), fx = (mx - s0.left) / s0.w, fy = (my - s0.top) / s0.h;
+      z = next;
       applyImageZoom(stage);
-      stage.scrollLeft = ax * stage.scrollWidth - cx * r.width; stage.scrollTop = ay * stage.scrollHeight - cy * r.height;
+      const s1 = shown();                                  // po překreslení rozložení: posun, aby bod zůstal pod kurzorem
+      stage.scrollLeft += s1.left + fx * s1.w - mx; stage.scrollTop += s1.top + fy * s1.h - my;
     } else {
-      clearTimeout(pdfTimer);                       // PDF se překreslí až po dozvuku kolečka
-      pdfTimer = setTimeout(() => showPreview(stage, a), 160);
+      /* PDF: stránky se hned roztáhnou (CSS), ostrý překres přijde po dozvuku kolečka */
+      const f = next / z, p = pointAt(stage, anchor);
+      z = next;
+      $$('canvas', stage).forEach((c) => { c.style.width = parseFloat(c.style.width) * f + 'px'; c.style.height = parseFloat(c.style.height) * f + 'px'; });
+      scrollToPoint(stage, p, anchor);
+      clearTimeout(pdfTimer);
+      pdfTimer = setTimeout(() => renderPdf(stage, urlOf(a), z, anchor), 200);
     }
   };
 
