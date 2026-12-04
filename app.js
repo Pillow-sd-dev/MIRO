@@ -1,14 +1,14 @@
 /* MIRO – vstupní bod: start aplikace, hlavička, navigace, schránka (paste). */
-import { ROLE } from './config.js?v=10';
-import { sb, state, go, registerRoutes, isStaff } from './state.js?v=10';
-import { $, $$, esc, initials, logoHtml } from './util.js?v=10';
-import { initTheme, mountThemeToggle } from './theme.js?v=10';
-import { showLogin, showRecovery } from './auth.js?v=10';
-import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=10';
-import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=10';
-import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=10';
-import { renderReport } from './reports.js?v=10';
-import { renderAdmin } from './admin.js?v=10';
+import { ROLE } from './config.js?v=11';
+import { sb, state, go, registerRoutes, isStaff } from './state.js?v=11';
+import { $, $$, esc, initials, logoHtml } from './util.js?v=11';
+import { initTheme, mountThemeToggle } from './theme.js?v=11';
+import { showLogin, showRecovery } from './auth.js?v=11';
+import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=11';
+import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=11';
+import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=11';
+import { renderReport } from './reports.js?v=11';
+import { renderAdmin } from './admin.js?v=11';
 
 registerRoutes({ tickets: renderTickets, new: renderNew, report: renderReport, admin: renderAdmin });
 

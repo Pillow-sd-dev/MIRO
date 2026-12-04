@@ -62,7 +62,8 @@ body {
   background-color: var(--bg); background-image: var(--stars); background-repeat: no-repeat; background-attachment: fixed; background-size: 100% 100%;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
-h1, h2 { font-family: Orbitron, Roboto, sans-serif; letter-spacing: .04em; margin: 0; }
+h1, h2 { font-family: Oxanium, Roboto, sans-serif; letter-spacing: .04em; margin: 0; }
+/* Orbitron nemá české a slovenské znaky (ě š č ř ž ť ď ň ľ ĺ ŕ ô ä ů…): jen logo a čísla; texty používají Oxanium. */
 h1 { font-size: 24px; font-weight: 700; }
 h2 { font-size: 18px; font-weight: 700; }
 h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
