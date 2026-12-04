@@ -1,9 +1,9 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS } from './config.js?v=8';
-import { formFor, fmtVal } from './config.js?v=8';
-import { sb, state, go, isStaff, staffList } from './state.js?v=8';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js?v=8';
-import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js?v=8';
+import { STATUS } from './config.js?v=9';
+import { formFor, fmtVal } from './config.js?v=9';
+import { sb, state, go, isStaff, staffList } from './state.js?v=9';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast } from './util.js?v=9';
+import { addFiles, uploadFiles, renderChips, mountGallery, openAttachment } from './attachments.js?v=9';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -20,7 +20,7 @@ export function renderTickets() {
       ${isStaff() ? `<select id="fscope">${options([['all', 'Všechny tickety'], ['mine', 'Moje přidělené'], ['unassigned', 'Nepřidělené']], F.scope)}</select>` : ''}
     <small id="fcount" class="mut"></small></div><div id="items" class="items"></div></aside>
     <section class="detail panel" id="detail"><div class="empty">Vyberte ticket ze seznamu</div></section></div>`;
-  $('#fq').oninput = debounce((e) => { F.q = e.target.value; loadTickets(); }, 300);
+  $('#fq').oninput = debounce((e) => { F.q = e.target.value; if (F.q.trim()) { state.selId = null; $('#split').classList.remove('show-detail'); } loadTickets(); }, 300);
   $('#fs').onchange = (e) => { F.status = e.target.value; loadTickets(); };
   $('#fc').onchange = (e) => { F.cat = e.target.value; loadTickets(); };
   if ($('#fscope')) $('#fscope').onchange = (e) => { F.scope = e.target.value; loadTickets(); };
@@ -72,19 +72,33 @@ const summary = (t) => {
   return tail && tail !== cat ? tail : (t.description || '').replace(/\s+/g, ' ');
 };
 
+const itemHtml = (t) => `<button class="item ${t.id === state.selId ? 'sel' : ''}" data-id="${t.id}">
+    <div class="l1"><span>${code(t.number)} · ${esc(t.category?.name)}</span><span class="st ${t.status}">${STATUS[t.status]}</span></div>
+    <div class="l2">${esc(summary(t))}</div>
+    <div class="l3"><span>${esc(t.requester?.full_name)}${t.assignee ? ' → ' + esc(t.assignee.full_name) : ''}</span><span>${fmt(t.created_at)}</span></div></button>`;
+
+function selectTicket(id) {
+  state.selId = id; commentFiles = [];
+  $('#split').classList.add('show-detail'); drawList(); loadDetail();
+}
+
+/** Bez vybraného ticketu zobrazí pravá strana výsledky hledání (stejné karty jako v seznamu). */
+function drawPreview() {
+  const d = $('#detail'), q = state.filters.q.trim();
+  if (!d || state.selId) return;
+  if (!q) { d.innerHTML = '<div class="empty">Vyberte ticket ze seznamu</div>'; return; }
+  d.innerHTML = `<h3 class="res-h">Výsledky hledání „${esc(q)}“ · ${tickets.length}</h3>
+    <div class="results">${tickets.map(itemHtml).join('') || '<div class="empty">Nic nenalezeno</div>'}</div>`;
+  $$('.item', d).forEach((i) => (i.onclick = () => selectTicket(i.dataset.id)));
+}
+
 function drawList() {
   const el = $('#items');
   if (!el) return;
   if ($('#fcount')) $('#fcount').textContent = state.filters.q.trim() ? `Nalezeno: ${tickets.length}` : '';
-  el.innerHTML = tickets.length ? tickets.map((t) => `<button class="item ${t.id === state.selId ? 'sel' : ''}" data-id="${t.id}">
-    <div class="l1"><span>${code(t.number)} · ${esc(t.category?.name)}</span><span class="st ${t.status}">${STATUS[t.status]}</span></div>
-    <div class="l2">${esc(summary(t))}</div>
-    <div class="l3"><span>${esc(t.requester?.full_name)}${t.assignee ? ' → ' + esc(t.assignee.full_name) : ''}</span><span>${fmt(t.created_at)}</span></div></button>`).join('')
-    : '<div class="empty">Žádné tickety</div>';
-  $$('.item', el).forEach((i) => (i.onclick = () => {
-    state.selId = i.dataset.id; commentFiles = [];
-    $('#split').classList.add('show-detail'); drawList(); loadDetail();
-  }));
+  el.innerHTML = tickets.length ? tickets.map(itemHtml).join('') : '<div class="empty">Žádné tickety</div>';
+  $$('.item', el).forEach((i) => (i.onclick = () => selectTicket(i.dataset.id)));
+  drawPreview();
 }
 
 /* ---------- detail: stavební bloky ---------- */
