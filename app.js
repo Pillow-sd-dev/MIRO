@@ -1,16 +1,16 @@
 /* MIRO – vstupní bod: start aplikace, hlavička, navigace, schránka (paste). */
-import { ROLE, SUPABASE_URL } from './config.js?v=25';
-import { sb, state, go, registerRoutes, isStaff } from './state.js?v=25';
-import { $, $$, esc, initials, logoHtml } from './util.js?v=25';
-import { initTheme, applyTheme, mountThemeToggle } from './theme.js?v=25';
-import { showLogin, showRecovery } from './auth.js?v=25';
-import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=25';
-import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=25';
-import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=25';
-import { renderReport } from './reports.js?v=25';
-import { renderAdmin } from './admin.js?v=25';
-import { openProfile } from './profile.js?v=25';
-import { renderOoo } from './ooo.js?v=25';
+import { ROLE, SUPABASE_URL } from './config.js?v=26';
+import { sb, state, go, registerRoutes, isStaff } from './state.js?v=26';
+import { $, $$, esc, initials, logoHtml } from './util.js?v=26';
+import { initTheme, applyTheme, mountThemeToggle } from './theme.js?v=26';
+import { showLogin, showRecovery } from './auth.js?v=26';
+import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=26';
+import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=26';
+import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=26';
+import { renderReport } from './reports.js?v=26';
+import { renderAdmin } from './admin.js?v=26';
+import { openProfile } from './profile.js?v=26';
+import { renderOoo } from './ooo.js?v=26';
 
 registerRoutes({ tickets: renderTickets, new: renderNew, report: renderReport, admin: renderAdmin, ooo: renderOoo });
 
@@ -37,9 +37,9 @@ function shell() {
   mountBell();
 }
 
-/** Vložení do SOVA: ?sova=<token>&embed=1&view=new|tickets&theme=dark|light. Token se z adresy hned odstraní. */
+/** Vložení do SOVA: ?sova=<token>&embed=1&view=new|tickets|ooo&theme=dark|light. Token se z adresy hned odstraní. */
 const URL_PARAMS = new URLSearchParams(location.search);
-const EMBED = URL_PARAMS.get('embed') === '1', VIEW = { new: 'new', tickets: 'tickets' }[URL_PARAMS.get('view')];
+const EMBED = URL_PARAMS.get('embed') === '1', VIEW = { new: 'new', tickets: 'tickets', ooo: 'ooo' }[URL_PARAMS.get('view')];
 if (EMBED) document.body.classList.add('embed');
 let sovaToken = URL_PARAMS.get('sova');
 if (sovaToken) { URL_PARAMS.delete('sova'); history.replaceState(null, '', location.pathname + (URL_PARAMS.size ? '?' + URL_PARAMS : '')); }
@@ -73,7 +73,7 @@ export async function boot() {
   const deep = new URLSearchParams(location.search).get('t');   // odkaz z e-mailu: ?t=<id ticketu>
   if (deep) { state.selId = deep; state.filters.status = 'all'; history.replaceState(null, '', location.pathname); }
   shell();
-  go(VIEW || 'tickets');
+  go(VIEW === 'ooo' && !isStaff() ? 'tickets' : (VIEW || 'tickets'));
   loadNotifs();
   subscribe({ reloadList: loadTickets, reloadDetail: loadDetail });
 }
