@@ -6,7 +6,14 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const code = (t) => t.code;
 
 /** Po akci, která může vytvořit e-mail (ticket, komentář, dokončení): vyzve odesílač fronty. Chyby se ignorují. */
-export const kickEmails = () => { fetch('https://kyifofbhtehjkhmxgszd.supabase.co/functions/v1/send-emails', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); };
+export const kickEmails = async () => {
+  try {
+    const { sb } = await import('./state.js?v=25');
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    fetch('https://kyifofbhtehjkhmxgszd.supabase.co/functions/v1/send-emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: '{}' }).catch(() => {});
+  } catch { /* e-maily počkají ve frontě */ }
+};
 export const ymd = (d) => d.toISOString().slice(0, 10);
 export const initials = (name) => (name || '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };

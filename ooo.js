@@ -1,6 +1,6 @@
 /* MIRO – nepřítomnost (OoO): půldenní kroky, lze plánovat dopředu a upravovat. Při OoO jdou e-maily záložnímu řešiteli. */
-import { sb, state, staffList } from './state.js?v=24';
-import { $, $$, esc, options, toast } from './util.js?v=24';
+import { sb, state, staffList } from './state.js?v=25';
+import { $, $$, esc, options, toast } from './util.js?v=25';
 
 const pad = (n) => String(n).padStart(2, '0');
 const half = (d) => new Date(Math.floor(d.getTime() / 1800000) * 1800000);
