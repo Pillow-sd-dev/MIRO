@@ -1,8 +1,14 @@
 /* MIRO – nepřítomnost (OoO): půldenní kroky, lze plánovat dopředu a upravovat. Při OoO jdou e-maily záložnímu řešiteli. */
-import { sb, state, staffList } from './state.js?v=19';
-import { $, $$, esc, options, toast } from './util.js?v=19';
+import { sb, state, staffList } from './state.js?v=20';
+import { $, $$, esc, options, toast } from './util.js?v=20';
 
 const pad = (n) => String(n).padStart(2, '0');
+const TIMES = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = (d) => `${pad(d.getHours())}:${d.getMinutes() >= 30 ? '30' : '00'}`;
+const mk = (day, t) => { const [y, m, dd] = day.split('-').map(Number), [h, mi] = t.split(':').map(Number); return new Date(y, m - 1, dd, h, mi); };
+const half = (d) => new Date(Math.floor(d.getTime() / 1800000) * 1800000);
+const picker = (id, d) => `<input type="date" id="${id}d" value="${ymd(d)}"> <select id="${id}t">${options(TIMES.map((t) => [t, t]), hm(d))}</select>`;
 const dtl = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const show = (iso) => new Date(iso).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const nick = (id) => state.profiles.find((p) => p.id === id)?.full_name || '—';
@@ -14,13 +20,13 @@ export async function renderOoo() {
   if (error) return toast(error.message, true);
   const rows = data || [], now = Date.now();
   const mine = (r) => r.user_id === state.me.id || admin;
-  const n0 = new Date(), end0 = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate(), 23, 59);
+  const n0 = half(new Date()), end0 = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() + 1);
   $('#main').innerHTML = `<div class="panel card"><h1 style="font-size:20px;margin-bottom:6px">Nepřítomnost (OoO)</h1>
-    <p><small class="mut">Dokud jsi OoO, chodí upozornění na nové tickety záložnímu řešiteli okruhu. Čas od–do je libovolný, plánovat lze dopředu a záznam jde upravit.</small></p>
+    <p><small class="mut">Dokud jsi OoO, chodí upozornění na nové tickety záložnímu řešiteli okruhu. Čas se volí po půl hodinách, plánovat lze dopředu a záznam jde upravit.</small></p>
     <div class="addrow" style="margin:14px 0 6px">
       ${admin ? `<div class="field" style="margin:0"><div class="lbl">Kdo</div><div class="ctl"><select id="ou">${options(staffList().map((s) => [s.id, s.full_name]), state.me.id)}</select></div></div>` : ''}
-      <div class="field" style="margin:0"><div class="lbl">Od</div><div class="ctl"><input type="datetime-local" id="of" value="${dtl(n0)}"></div></div>
-      <div class="field" style="margin:0"><div class="lbl">Do</div><div class="ctl"><input type="datetime-local" id="ot" value="${dtl(end0)}"></div></div>
+      <div class="field" style="margin:0"><div class="lbl">Od</div><div class="ctl">${picker('of', n0)}</div></div>
+      <div class="field" style="margin:0"><div class="lbl">Do</div><div class="ctl">${picker('ot', end0)}</div></div>
       <div class="field" style="margin:0"><div class="lbl">Poznámka</div><div class="ctl"><input id="on" maxlength="80" placeholder="nepovinné"></div></div>
       <button class="btn btn-primary" id="oadd">Uložit</button><button class="btn" id="onow" title="Od teď do konce dnešního dne">OoO teď (do konce dne)</button></div>
     <div id="om" class="msg"></div>
@@ -38,12 +44,12 @@ export async function renderOoo() {
     toast('Uloženo.'); renderOoo();
   };
   $('#oadd').onclick = () => {
-    const s = new Date($('#of').value), e = new Date($('#ot').value);
-    if (!$('#of').value || !$('#ot').value || !(e > s)) { $('#om').textContent = 'Zkontrolujte časy – konec musí být po začátku.'; return; }
+    const s = $('#ofd').value && mk($('#ofd').value, $('#oft').value), e = $('#otd').value && mk($('#otd').value, $('#ott').value);
+    if (!s || !e || !(e > s)) { $('#om').textContent = 'Zkontrolujte časy – konec musí být po začátku.'; return; }
     save({ user_id: uid(), starts_at: s.toISOString(), ends_at: e.toISOString(), note: $('#on').value.trim() || null });
   };
   $('#onow').onclick = () => {
-    const s = new Date(), e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1);
+    const s = half(new Date()), e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1);
     editId = null; save({ user_id: uid(), starts_at: s.toISOString(), ends_at: e.toISOString(), note: $('#on').value.trim() || null });
   };
   $$('#to [data-del]').forEach((b) => (b.onclick = async () => {
@@ -53,7 +59,7 @@ export async function renderOoo() {
   }));
   $$('#to [data-edit]').forEach((b) => (b.onclick = () => {
     const r = rows.find((x) => String(x.id) === b.dataset.edit); if (!r) return;
-    editId = r.id; $('#of').value = dtl(new Date(r.starts_at)); $('#ot').value = dtl(new Date(r.ends_at)); $('#on').value = r.note || '';
+    editId = r.id; const a = new Date(r.starts_at), z = new Date(r.ends_at); $('#ofd').value = ymd(a); $('#oft').value = hm(a); $('#otd').value = ymd(z); $('#ott').value = hm(z); $('#on').value = r.note || '';
     if (admin) $('#ou').value = r.user_id;
     $('#oadd').textContent = 'Uložit změnu'; $('#om').textContent = 'Upravujete záznam – upravte údaje nahoře a uložte.';
   }));
