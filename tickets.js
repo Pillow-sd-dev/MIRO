@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES } from './config.js?v=22';
-import { formFor, fmtVal } from './config.js?v=22';
-import { sb, state, go, isStaff, staffList } from './state.js?v=22';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=22';
-import { loadSheetJs, addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=22';
-import { attachMentions, MENTION_RE } from './mentions.js?v=22';
+import { STATUS, STAFF_ROLES } from './config.js?v=23';
+import { formFor, fmtVal } from './config.js?v=23';
+import { sb, state, go, isStaff, staffList } from './state.js?v=23';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=23';
+import { loadSheetJs, addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=23';
+import { attachMentions, MENTION_RE } from './mentions.js?v=23';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
