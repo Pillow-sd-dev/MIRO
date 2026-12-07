@@ -1,7 +1,7 @@
 /* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
-import { ROLE, STAFF_ROLES } from './config.js?v=21';
-import { sb, state, staffList } from './state.js?v=21';
-import { $, $$, esc, options, toast } from './util.js?v=21';
+import { ROLE, STAFF_ROLES } from './config.js?v=22';
+import { sb, state, staffList } from './state.js?v=22';
+import { $, $$, esc, options, toast } from './util.js?v=22';
 
 const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
   if (el.dataset.f === 'prefix') el.value = el.value.trim().toUpperCase();
@@ -38,9 +38,9 @@ export async function renderAdmin() {
       <button id="aadd" class="btn btn-primary">Přidat</button></div><div id="am" class="msg"></div>
     <h1 style="font-size:20px;margin:32px 0 16px">Kategorie a automatické přidělení</h1>
     <div class="tw"><table id="tc"><thead><tr><th>Kategorie</th><th>Písmeno ID</th><th>Řešitelé okruhu</th><th>Aktivní</th></tr></thead><tbody>
-    ${(c.data || []).map((x) => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><input data-f="prefix" value="${esc(x.prefix)}" maxlength="3" style="width:64px;text-transform:uppercase" aria-label="Písmeno ID"></td><td><div class="solvers">${solversOf(x.id).map((uid) => `<span class="chip ${kindOf(x.id, uid)}"><button type="button" class="kind" data-kind="${uid}" title="Kliknutím přepnete primární / záložní (záložní dostane e-mail, jen když jsou primární OoO)">${kindOf(x.id, uid) === 'backup' ? 'záloha' : 'primární'}</button>${esc(nameOf(uid))}<button type="button" data-rm="${uid}" aria-label="Odebrat řešitele">×</button></span>`).join('')}
+    ${(c.data || []).map((x) => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><input data-f="prefix" value="${esc(x.prefix)}" maxlength="3" style="width:64px;text-transform:uppercase" aria-label="Písmeno ID"></td><td><div class="solvers">${solversOf(x.id).map((uid) => `<span class="chip ${kindOf(x.id, uid)}"><select class="kind" data-kind="${uid}" aria-label="Priorita řešitele v tomto okruhu" title="Primární dostane upozornění vždy; záloha jen když jsou všichni primární OoO">${options([['primary', 'Primární'], ['backup', 'Záloha']], kindOf(x.id, uid))}</select>${esc(nameOf(uid))}<button type="button" data-rm="${uid}" aria-label="Odebrat řešitele">×</button></span>`).join('')}
         ${staff.some((s) => !solversOf(x.id).includes(s.id))
-          ? `<select class="addsolver" aria-label="Přidat řešitele"><option value="">＋ Přidat řešitele</option>${options(staff.filter((s) => !solversOf(x.id).includes(s.id)).map((s) => [s.id, s.full_name]), '')}</select>`
+          ? `<select class="addkind" aria-label="Priorita nového řešitele"><option value="primary">Primární</option><option value="backup">Záloha</option></select><select class="addsolver" aria-label="Přidat řešitele"><option value="">＋ Přidat řešitele</option>${options(staff.filter((s) => !solversOf(x.id).includes(s.id)).map((s) => [s.id, s.full_name]), '')}</select>`
           : '<small class="mut" title="Řešitelem může být uživatel s rolí Řešitel, Vedoucí nebo Administrátor">žádný další k dispozici</small>'}</div></td><td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
     <h3 style="margin:22px 0 10px">Přidat kategorii</h3><div class="addrow">
       ${field('Název', '<input id="cn">')}${field('Písmeno ID', '<input id="cp" maxlength="3" placeholder="např. R" style="text-transform:uppercase">')}
@@ -54,15 +54,14 @@ export async function renderAdmin() {
   const reload = () => { const y = scrollY; renderAdmin().then(() => scrollTo(0, y)); };
   $$('#tc .addsolver').forEach((sel) => (sel.onchange = async () => {
     if (!sel.value) return;
-    const { error } = await sb.from('category_solvers').insert({ category_id: sel.closest('tr').dataset.c, user_id: sel.value });
+    const { error } = await sb.from('category_solvers').insert({ category_id: sel.closest('tr').dataset.c, user_id: sel.value, kind: sel.closest('tr').querySelector('.addkind').value });
     if (error) return toast(error.message, true);
     toast('Řešitel přidán.'); reload();
   }));
-  $$('#tc [data-kind]').forEach((b) => (b.onclick = async () => {
-    const cid = b.closest('tr').dataset.c, next = kindOf(cid, b.dataset.kind) === 'backup' ? 'primary' : 'backup';
-    const { error } = await sb.from('category_solvers').update({ kind: next }).eq('category_id', cid).eq('user_id', b.dataset.kind);
+  $$('#tc [data-kind]').forEach((b) => (b.onchange = async () => {
+    const { error } = await sb.from('category_solvers').update({ kind: b.value }).eq('category_id', b.closest('tr').dataset.c).eq('user_id', b.dataset.kind);
     if (error) return toast(error.message, true);
-    reload();
+    toast(b.value === 'backup' ? 'Nastaveno jako záloha.' : 'Nastaveno jako primární.'); reload();
   }));
   $$('#tc [data-rm]').forEach((b) => (b.onclick = async () => {
     const { error } = await sb.from('category_solvers').delete().eq('category_id', b.closest('tr').dataset.c).eq('user_id', b.dataset.rm);
