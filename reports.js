@@ -1,8 +1,9 @@
-/* MIRO – reporty: filtry, KPI, rozpady a export CSV. */
-import { STATUS, formFor, fmtVal } from './config.js?v=23';
-import { sb, state, go, staffList } from './state.js?v=23';
-import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=23';
-import { TICKET_SELECT } from './tickets.js?v=23';
+/* MIRO – reporty: filtry, KPI, rozpady a export CSV / XLS (podle nastavených filtrů). */
+import { STATUS, formFor, fmtVal } from './config.js?v=24';
+import { sb, state, go, staffList } from './state.js?v=24';
+import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=24';
+import { TICKET_SELECT } from './tickets.js?v=24';
+import { loadSheetJs } from './attachments.js?v=24';
 
 let rows = [];
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -17,7 +18,7 @@ const bars = (arr) => {
 };
 
 export function renderReport() {
-  const R = state.report ||= { from: ymd(new Date(Date.now() - 30 * 864e5)), to: ymd(new Date()), status: '', cat: '', assignee: '', requester: '' };
+  const R = state.report ||= { from: ymd(new Date(Date.now() - 30 * 864e5)), to: ymd(new Date()), status: '', cat: '', prefix: '', assignee: '', requester: '' };
   const field = (label, ctl) => `<div class="field" style="margin:0"><div class="lbl">${label}</div><div class="ctl">${ctl}</div></div>`;
   $('#main').innerHTML = `<div class="panel card"><h1>Reporty</h1>
     <div class="grid" style="margin-top:18px">
@@ -25,13 +26,15 @@ export function renderReport() {
       ${field('Do', `<input type="date" id="rt" value="${R.to}">`)}
       ${field('Stav', `<select id="rs"><option value="">Všechny</option>${options(Object.entries(STATUS), R.status)}</select>`)}
       ${field('Kategorie', `<select id="rc"><option value="">Všechny</option>${options(state.cats.map((c) => [c.id, c.name]), R.cat)}</select>`)}
+      ${field('Písmeno ID', `<select id="rp"><option value="">Všechna</option>${options([...new Set(state.cats.map((c) => c.prefix))].sort().map((p) => [p, p + ' – ' + state.cats.filter((c) => c.prefix === p).map((c) => c.name).join(', ')]), R.prefix)}</select>`)}
       ${field('Řešitel', `<select id="ra"><option value="">Všichni</option><option value="none" ${R.assignee === 'none' ? 'selected' : ''}>Nepřidělené</option>${options(staffList().map((p) => [p.id, p.full_name]), R.assignee)}</select>`)}
       ${field('Zadavatel', `<select id="rq"><option value="">Všichni</option>${options(state.profiles.map((p) => [p.id, p.full_name]), R.requester)}</select>`)}
-    </div><button class="btn" id="rexp">Export CSV</button>
+    </div><div class="bar-exp" style="display:flex;gap:10px;align-items:center;margin-top:6px"><button class="btn" id="rexp">Export CSV</button><button class="btn" id="rxls">Export XLS</button><small class="mut">Export obsahuje přesně tickety podle nastavených filtrů výše.</small></div>
     <div id="rout"><small>Načítám…</small></div></div>`;
-  [['rf', 'from'], ['rt', 'to'], ['rs', 'status'], ['rc', 'cat'], ['ra', 'assignee'], ['rq', 'requester']]
+  [['rf', 'from'], ['rt', 'to'], ['rs', 'status'], ['rc', 'cat'], ['rp', 'prefix'], ['ra', 'assignee'], ['rq', 'requester']]
     .forEach(([id, k]) => ($('#' + id).onchange = (e) => { R[k] = e.target.value; runReport(); }));
   $('#rexp').onclick = exportCsv;
+  $('#rxls').onclick = exportXls;
   runReport();
 }
 
@@ -42,6 +45,7 @@ async function runReport() {
   if (R.to) q = q.lte('created_at', new Date(R.to + 'T23:59:59').toISOString());
   if (R.status) q = q.eq('status', R.status);
   if (R.cat) q = q.eq('category_id', R.cat);
+  if (R.prefix) q = q.like('code', R.prefix + '-%');
   if (R.assignee === 'none') q = q.is('assignee_id', null); else if (R.assignee) q = q.eq('assignee_id', R.assignee);
   if (R.requester) q = q.eq('requester_id', R.requester);
   const { data, error } = await q;
@@ -65,14 +69,30 @@ async function runReport() {
   $$('#rout tr.lnk').forEach((tr) => (tr.onclick = () => { state.selId = tr.dataset.id; state.filters.status = 'all'; go('tickets'); }));
 }
 
-function exportCsv() {
-  const c = (v) => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+const HEAD = ['Číslo', 'Kategorie', 'Název', 'Údaje z formuláře', 'Popis', 'Místo', 'Zadavatel', 'Řešitel', 'Stav', 'Vytvořeno', 'Zahájeno', 'Dokončeno', 'Do zahájení (min)', 'Doba řešení (min)'];
+function exportRows() {
   const min = (a, b) => (a && b ? Math.round((new Date(b) - new Date(a)) / 60000) : '');
   const fieldsText = (t) => formFor(t.category?.name).fields
     .filter((f) => !f.column && t.fields?.[f.key]).map((f) => `${f.label}: ${fmtVal(t.fields[f.key])}`).join(' | ');
-  const head = ['Číslo', 'Kategorie', 'Název', 'Údaje z formuláře', 'Popis', 'Místo', 'Zadavatel', 'Řešitel', 'Stav', 'Vytvořeno', 'Zahájeno', 'Dokončeno', 'Do zahájení (min)', 'Doba řešení (min)'];
-  const lines = rows.map((t) => [t.code, t.category?.name, t.title, fieldsText(t), t.description, t.place, t.requester?.full_name, t.assignee?.full_name, STATUS[t.status],
-    fmt(t.created_at), fmt(t.started_at), fmt(t.completed_at), min(t.created_at, t.started_at), min(t.created_at, t.completed_at)].map(c).join(';'));
-  const blob = new Blob(['﻿' + [head.map(c).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  return rows.map((t) => [t.code, t.category?.name, t.title, fieldsText(t), t.description, t.place, t.requester?.full_name, t.assignee?.full_name, STATUS[t.status],
+    fmt(t.created_at), fmt(t.started_at), fmt(t.completed_at), min(t.created_at, t.started_at), min(t.created_at, t.completed_at)]);
+}
+
+function exportCsv() {
+  const c = (v) => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+  const blob = new Blob(['\ufeff' + [HEAD.map(c).join(';'), ...exportRows().map((l) => l.map(c).join(';'))].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `miro-${ymd(new Date())}.csv`; a.click();
+}
+
+async function exportXls() {
+  const b = $('#rxls'), label = b.textContent; b.disabled = true; b.textContent = 'Připravuji…';
+  try {
+    await loadSheetJs();
+    const ws = window.XLSX.utils.aoa_to_sheet([HEAD, ...exportRows().map((l) => l.map((v) => v ?? ''))]);
+    ws['!cols'] = [9, 24, 44, 50, 60, 20, 22, 22, 12, 18, 18, 18, 12, 12].map((wch) => ({ wch }));
+    const wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, 'Tickety');
+    window.XLSX.writeFile(wb, `miro-${ymd(new Date())}.xlsx`);
+    toast(`Exportováno: ${rows.length}`);
+  } catch (e) { toast('Export se nepodařil: ' + e.message, true); } finally { b.disabled = false; b.textContent = label; }
 }
