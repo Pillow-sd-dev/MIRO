@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES } from './config.js?v=17';
-import { formFor, fmtVal } from './config.js?v=17';
-import { sb, state, go, isStaff, staffList } from './state.js?v=17';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=17';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=17';
-import { attachMentions, MENTION_RE } from './mentions.js?v=17';
+import { STATUS, STAFF_ROLES } from './config.js?v=18';
+import { formFor, fmtVal } from './config.js?v=18';
+import { sb, state, go, isStaff, staffList } from './state.js?v=18';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=18';
+import { loadSheetJs, addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=18';
+import { attachMentions, MENTION_RE } from './mentions.js?v=18';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -18,12 +18,16 @@ export function renderTickets() {
       <input id="fq" placeholder="Hledat: název, ID, popis, jméno, T-0001…" value="${esc(F.q)}">
       <div class="row"><select id="fs">${options([['active', 'Aktivní'], ['all', 'Všechny'], ...Object.entries(STATUS)], F.status)}</select>
       <select id="fc"><option value="">Všechny kategorie</option>${options(state.cats.map((c) => [c.id, c.name]), F.cat)}</select></div>
+      <div class="row"><select id="fp" aria-label="Písmeno ID (druh problému)"><option value="">Všechna písmena ID</option>${options([...new Set(state.cats.map((c) => c.prefix))].sort().map((p) => [p, p + ' – ' + state.cats.filter((c) => c.prefix === p).map((c) => c.name).join(', ')]), F.prefix)}</select>
+      ${isStaff() ? '<button class="btn" id="fx" type="button" title="Stáhne aktuálně vyfiltrované tickety do Excelu">Export XLS</button>' : ''}</div>
       ${isStaff() ? `<select id="fscope">${options([['all', 'Všechny tickety'], ['mine', 'Moje přidělené'], ['unassigned', 'Nepřidělené']], F.scope)}</select>` : ''}
     <small id="fcount" class="mut"></small></div><div id="items" class="items"></div></aside>
     <section class="detail panel" id="detail"><div class="empty">Vyberte ticket ze seznamu</div></section></div>`;
   $('#fq').oninput = debounce((e) => { F.q = e.target.value; if (F.q.trim()) { state.selId = null; $('#split').classList.remove('show-detail'); } loadTickets(); }, 300);
   $('#fs').onchange = (e) => { F.status = e.target.value; loadTickets(); };
   $('#fc').onchange = (e) => { F.cat = e.target.value; loadTickets(); };
+  $('#fp').onchange = (e) => { F.prefix = e.target.value; loadTickets(); };
+  if ($('#fx')) $('#fx').onclick = exportXls;
   if ($('#fscope')) $('#fscope').onchange = (e) => { F.scope = e.target.value; loadTickets(); };
   loadTickets();
   if (state.selId) loadDetail();
@@ -51,20 +55,50 @@ async function applySearch(rows, query) {
 }
 
 /* ---------- seznam ---------- */
-export async function loadTickets() {
+async function fetchTickets(limit) {
   const F = state.filters;
-  let q = sb.from('tickets').select(TICKET_SELECT).order('created_at', { ascending: false }).limit(300);
+  let q = sb.from('tickets').select(TICKET_SELECT).order('created_at', { ascending: false }).limit(limit);
   if (F.status === 'active') q = q.in('status', ['new', 'in_progress']); else if (F.status !== 'all') q = q.eq('status', F.status);
   if (F.cat) q = q.eq('category_id', F.cat);
+  if (F.prefix) q = q.like('code', F.prefix + '-%');
   if (isStaff()) {
     if (F.scope === 'mine') q = q.eq('assignee_id', state.me.id);
     if (F.scope === 'unassigned') q = q.is('assignee_id', null);
   }
   const { data, error } = await q;
-  if (error) return toast(error.message, true);
-  tickets = await applySearch(data || [], F.q);
+  if (error) { toast(error.message, true); return null; }
+  return applySearch(data || [], F.q);
+}
 
+export async function loadTickets() {
+  const rows = await fetchTickets(300);
+  if (!rows) return;
+  tickets = rows;
   drawList();
+}
+
+/** Export aktuálně vyfiltrovaných ticketů (stejné filtry i hledání jako v seznamu) do .xlsx. */
+async function exportXls() {
+  const b = $('#fx'); b.disabled = true; const label = b.textContent; b.textContent = 'Připravuji…';
+  try {
+    const rows = await fetchTickets(5000);
+    if (!rows) return;
+    await loadSheetJs();
+    const d = (x) => (x ? new Date(x).toLocaleString('cs-CZ') : '');
+    const data = rows.map((t) => ({
+      ID: t.code, Kategorie: t.category?.name || '', Název: t.title || '', Stav: STATUS[t.status] || t.status,
+      Zadavatel: t.requester?.full_name || '', Řešitel: t.assignee?.full_name || '',
+      Vytvořeno: d(t.created_at), Zahájeno: d(t.started_at), Dokončeno: d(t.completed_at),
+      Místo: t.place || '', Popis: t.description || '',
+      'Pole formuláře': Object.entries(t.fields || {}).map(([k, v]) => `${k}: ${fmtVal(v)}`).join('; '),
+    }));
+    const ws = window.XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = [8, 24, 44, 12, 22, 22, 18, 18, 18, 20, 60, 50].map((wch) => ({ wch }));
+    const wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, 'Tickety');
+    window.XLSX.writeFile(wb, `MIRO-tickety-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast(`Exportováno: ${rows.length}`);
+  } catch (e) { toast('Export se nepodařil: ' + e.message, true); } finally { b.disabled = false; b.textContent = label; }
 }
 
 const summary = (t) => {

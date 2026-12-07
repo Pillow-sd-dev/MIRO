@@ -332,3 +332,8 @@ table.sheet th { background: var(--acc-soft); color: var(--text); position: stic
 .solvers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .solvers .chip { padding: 3px 4px 3px 10px; font-size: 12px; }
 .solvers .addsolver { padding: 4px 8px; font-size: 12px; max-width: 170px; }
+
+/* primární / záložní řešitel */
+.solvers .chip .kind { width:auto; height:auto; border-radius:4px; padding:1px 6px; margin-right:6px; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; background:var(--accent-soft, rgba(255,100,80,.2)); color:var(--accent, #FF8573); }
+.solvers .chip.backup .kind { background:transparent; box-shadow:0 0 0 1px var(--line); color:var(--mut); }
+.addrow input[type=date] { width:auto; }

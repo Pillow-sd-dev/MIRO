@@ -1,7 +1,7 @@
 /* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
-import { BUCKET, MAX_FILE_BYTES } from './config.js?v=17';
-import { sb, state } from './state.js?v=17';
-import { $, $$, esc, toast } from './util.js?v=17';
+import { BUCKET, MAX_FILE_BYTES } from './config.js?v=18';
+import { sb, state } from './state.js?v=18';
+import { $, $$, esc, toast } from './util.js?v=18';
 
 /* ---------- příprava a nahrání ---------- */
 const safeName = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
@@ -183,6 +183,8 @@ const scripts = new Map();
 const loadScript = (src) => scripts.get(src) || scripts.set(src, new Promise((ok, fail) => {
   const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => fail(new Error(src)); document.head.appendChild(el);
 })).get(src);
+
+export const loadSheetJs = () => loadScript(SHEETJS);
 
 /** UTF-8, a když to nejde (starší CSV z Excelu), Windows-1250. */
 function decodeText(buf) {
