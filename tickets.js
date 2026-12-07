@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES } from './config.js?v=15';
-import { formFor, fmtVal } from './config.js?v=15';
-import { sb, state, go, isStaff, staffList } from './state.js?v=15';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=15';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=15';
-import { attachMentions, MENTION_RE } from './mentions.js?v=15';
+import { STATUS, STAFF_ROLES } from './config.js?v=16';
+import { formFor, fmtVal } from './config.js?v=16';
+import { sb, state, go, isStaff, staffList } from './state.js?v=16';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=16';
+import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=16';
+import { attachMentions, MENTION_RE } from './mentions.js?v=16';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -109,8 +109,8 @@ const metaCell = (k, v) => `<div><div class="k">${esc(k)}</div><div class="v">${
 function formCells(t) {
   const form = formFor(t.category?.name);
   return form.fields
-    .filter((f) => !f.column && t.fields?.[f.key])
-    .map((f) => metaCell(f.label, esc(fmtVal(t.fields[f.key])))).join('');
+    .filter((f) => !f.column && (t.fields?.[f.key] || f.half))
+    .map((f) => (t.fields?.[f.key] ? metaCell(f.label, esc(fmtVal(t.fields[f.key]))) : '<div></div>')).join('');   // prázdné „half“ pole drží místo, aby datum zůstalo pod ID 2
 }
 const placeCell = (t) => {
   if (!t.place) return '';
@@ -123,15 +123,18 @@ function infoTable(t) {
     ? `<select id="das" title="Předat jinému řešiteli"><option value="">— nepřidělen —</option>${options(staffList().map((p) => [p.id, p.full_name]), t.assignee_id)}</select>`
       + (t.assignee_id !== state.me.id && t.status !== 'done' ? '<button class="claim" id="claim" type="button" title="Převzít ticket a zahájit řešení">Převzít</button>' : '')
     : esc(t.assignee?.full_name || 'zatím nepřidělen');
-  return `<div class="meta">
-    ${metaCell('Zadavatel', esc(t.requester?.full_name))}
-    ${metaCell('Řešitel', assignee)}
-    ${formCells(t)}${placeCell(t)}
-    ${metaCell('Vytvořeno', fmt(t.created_at))}
-    ${metaCell('Zahájeno řešení', fmt(t.started_at))}
-    ${metaCell('Dokončeno', fmt(t.completed_at))}
-    ${metaCell('Do zahájení', t.started_at ? dur(new Date(t.started_at) - new Date(t.created_at)) : '—')}
-    ${metaCell('Doba řešení', t.completed_at ? dur(new Date(t.completed_at) - new Date(t.created_at)) : '—')}
+  const problem = formCells(t) + placeCell(t);
+  return `<div class="meta2 ${problem ? '' : 'solo'}">
+    <div class="mt">
+      ${metaCell('Zadavatel', esc(t.requester?.full_name))}
+      ${metaCell('Řešitel', assignee)}
+      ${metaCell('Vytvořeno', fmt(t.created_at))}
+      ${metaCell('Zahájeno řešení', fmt(t.started_at))}
+      ${metaCell('Dokončeno', fmt(t.completed_at))}
+      ${metaCell('Do zahájení', t.started_at ? dur(new Date(t.started_at) - new Date(t.created_at)) : '—')}
+      ${metaCell('Doba řešení', t.completed_at ? dur(new Date(t.completed_at) - new Date(t.created_at)) : '—')}
+    </div>
+    ${problem ? `<div class="mp">${problem}</div>` : ''}
   </div>`;
 }
 
