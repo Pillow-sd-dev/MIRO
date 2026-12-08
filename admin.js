@@ -1,7 +1,7 @@
 /* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
-import { ROLE, STAFF_ROLES } from './config.js?v=32';
-import { sb, state, staffList } from './state.js?v=32';
-import { $, $$, esc, options, toast } from './util.js?v=32';
+import { ROLE, STAFF_ROLES } from './config.js?v=33';
+import { sb, state, staffList } from './state.js?v=33';
+import { $, $$, esc, options, toast } from './util.js?v=33';
 
 const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
   if (el.dataset.f === 'prefix') el.value = el.value.trim().toUpperCase();
@@ -47,7 +47,7 @@ export async function renderAdmin() {
       ${field('Skupina', `<select id="cg"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), groups[0]?.id)}</select>`)}
       ${field('Řešitel (další přidáte v tabulce)', `<select id="ca"><option value="">— zatím nikdo —</option>${options(staff.map((s) => [s.id, s.full_name]), '')}</select>`)}
       <button id="cadd" class="btn btn-primary">Přidat</button></div><div id="cm" class="msg"></div>
-    <p><small>Řešitelem může být uživatel s rolí Řešitel, Vedoucí nebo Administrátor (roli změníte v tabulce Uživatelé). Řešitelé okruhu: MAIN jsou vždy řazeni první a dostanou upozornění (e-mail) na nový ticket; je-li jediný dostupný, přidělí se mu hned. BACKUP dostanou upozornění jen tehdy, když jsou všichni MAIN OoO (kliknutím na nálepku MAIN / BACKUP ji přepnete). Kategorie nikdy nemá BACKUP bez MAIN: odebráním posledního MAIN se BACKUPy stanou MAIN. Kategorie bez řešitele předává tickety administrátorům. Nepřítomnost se nastavuje v sekci OoO. Změna role a aktivity se projeví hned. Skupina se přiřadí při první registraci uživatele. Písmeno ID určuje řadu ticketů (R-0001…); kategorie se stejným písmenem sdílejí jednu řadu, změna se týká jen nových ticketů. Nová kategorie má univerzální formulář; vlastní pole se nastavují v souboru config.js.</small></p></div>`;
+    <p><small>Řešitelem může být uživatel s rolí Řešitel, Vedoucí nebo Administrátor (roli změníte v tabulce Uživatelé). Řešitelé okruhu: MAIN jsou vždy řazeni první a dostanou upozornění (e-mail) na nový ticket; je-li jediný dostupný, přidělí se mu hned. BACKUP dostanou upozornění jen tehdy, když jsou všichni MAIN OoO (kliknutím na nálepku MAIN / BACKUP ji přepnete). Kategorie nikdy nemá BACKUP bez MAIN: odebráním posledního MAIN se BACKUPy stanou MAIN. Kategorie bez řešitele předává tickety administrátorům. Nepřítomnost se nastavuje v sekci OoO. Změna role a aktivity se projeví hned. Skupina se přiřadí při první registraci uživatele. Písmeno ID určuje řadu ticketů (R-0001…); kategorie se stejným písmenem sdílejí jednu řadu, změna se týká jen nových ticketů. Nová kategorie má univerzální formulář (Název a Popis); vlastní pole se nastavují v souboru config.js.</small></p></div>`;
 
   saveOn('#tu', 'e', 'allowed_users', 'email');
   saveOn('#tc', 'c', 'categories', 'id');

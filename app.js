@@ -1,16 +1,16 @@
 /* MIRO – vstupní bod: start aplikace, hlavička, navigace, schránka (paste). */
-import { ROLE, SUPABASE_URL } from './config.js?v=32';
-import { sb, state, go, registerRoutes, isStaff } from './state.js?v=32';
-import { $, $$, esc, initials, logoHtml } from './util.js?v=32';
-import { initTheme, applyTheme, mountThemeToggle } from './theme.js?v=32';
-import { showLogin, showRecovery } from './auth.js?v=32';
-import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=32';
-import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=32';
-import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=32';
-import { renderReport } from './reports.js?v=32';
-import { renderAdmin } from './admin.js?v=32';
-import { openProfile } from './profile.js?v=32';
-import { renderOoo } from './ooo.js?v=32';
+import { ROLE, SUPABASE_URL } from './config.js?v=33';
+import { sb, state, go, registerRoutes, isStaff } from './state.js?v=33';
+import { $, $$, esc, initials, logoHtml } from './util.js?v=33';
+import { initTheme, applyTheme, mountThemeToggle } from './theme.js?v=33';
+import { showLogin, showRecovery } from './auth.js?v=33';
+import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=33';
+import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=33';
+import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=33';
+import { renderReport } from './reports.js?v=33';
+import { renderAdmin } from './admin.js?v=33';
+import { openProfile } from './profile.js?v=33';
+import { renderOoo } from './ooo.js?v=33';
 
 registerRoutes({ tickets: renderTickets, new: renderNew, report: renderReport, admin: renderAdmin, ooo: renderOoo });
 

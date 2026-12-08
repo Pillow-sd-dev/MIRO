@@ -120,6 +120,14 @@ export const FORMS = {
     ],
     title: (v) => `${v.operator} · ${v.env} · ${clip(v.name || '', 60)}`,
   },
+  'Chyba v Aplikacii': {
+    fields: [
+      { key: 'name', label: 'Název chyby', type: 'text', required: true, placeholder: 'Krátký název (max. 60 znaků)', maxlength: 60 },
+      POPIS(true),
+      { key: 'platform', label: 'Platforma', type: 'select', required: true, options: ['Android', 'iOS', 'Android i iOS'] },
+    ],
+    title: (v) => `${v.platform} · ${clip(v.name || '', 60)}`,
+  },
   'Jiné': {
     fullTitle: true, // Název z formuláře se stane celým názvem ticketu (bez názvu kategorie)
     fields: [
@@ -132,7 +140,10 @@ export const FORMS = {
 };
 
 /** Formulář pro neznámou kategorii (nová kategorie bez konfigurace). */
-export const DEFAULT_FORM = { fields: [POPIS(true)], title: () => '' };
+export const DEFAULT_FORM = {
+  fields: [{ key: 'name', label: 'Název', type: 'text', required: true, placeholder: 'Stručný název problému', maxlength: 80 }, POPIS(true)],
+  title: (v) => clip(v.name || '', 80),
+};
 export const formFor = (categoryName) => FORMS[categoryName] || DEFAULT_FORM;
 
 /** Název ticketu: „Kategorie · shrnutí“. */
