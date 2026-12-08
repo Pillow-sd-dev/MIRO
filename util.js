@@ -8,7 +8,7 @@ export const code = (t) => t.code;
 /** Po akci, která může vytvořit e-mail (ticket, komentář, dokončení): vyzve odesílač fronty. Chyby se ignorují. */
 export const kickEmails = async () => {
   try {
-    const { sb } = await import('./state.js?v=30');
+    const { sb } = await import('./state.js?v=31');
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return;
     fetch('https://kyifofbhtehjkhmxgszd.supabase.co/functions/v1/send-emails', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: '{}' }).catch(() => {});
