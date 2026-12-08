@@ -1,7 +1,7 @@
 /* MIRO – přílohy: příprava a nahrání souborů, galerie s jedním náhledem a přibližováním. */
-import { BUCKET, MAX_FILE_BYTES } from './config.js?v=38';
-import { sb, state } from './state.js?v=38';
-import { $, $$, esc, toast } from './util.js?v=38';
+import { BUCKET, MAX_FILE_BYTES } from './config.js?v=39';
+import { sb, state } from './state.js?v=39';
+import { $, $$, esc, toast } from './util.js?v=39';
 
 /* ---------- příprava a nahrání ---------- */
 const safeName = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_');
