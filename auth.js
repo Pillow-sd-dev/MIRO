@@ -1,7 +1,7 @@
 /* MIRO – přihlášení, první přihlášení (jen povolené e-maily) a obnova hesla. */
-import { sb } from './state.js?v=34';
-import { $, esc, logoHtml } from './util.js?v=34';
-import { mountThemeToggle } from './theme.js?v=34';
+import { sb } from './state.js?v=35';
+import { $, esc, logoHtml } from './util.js?v=35';
+import { mountThemeToggle } from './theme.js?v=35';
 
 const app = () => document.getElementById('app');
 
