@@ -37,8 +37,8 @@
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --bg: #FFD9CF; --panel-solid: #ffffff; --stars: none;
-  --top: #FFFFFF; --surf: #FFFFFF; --surf2: #FFEEE9; --line: #E4E1E0;
+  --bg: #FFE0DC; --panel-solid: #ffffff; --stars: none;
+  --top: #FFFFFF; --surf: #FFFFFF; --surf2: #FFF1EE; --line: #E4E1E0;
   --text: #231F20; --mut: #6A6364;
   --acc-text: #231F20; --acc-soft: rgba(255,100,80,.13); --acc-link: #C8321E;
   --glow: rgba(255,100,80,.45); --core: #FF6450;
