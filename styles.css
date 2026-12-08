@@ -396,3 +396,11 @@ body.embed .list .items::-webkit-scrollbar { display: none; }
 :root[data-theme="light"] th, :root[data-theme="light"] td { border-bottom-color: transparent; }
 :root[data-theme="light"] tbody tr:nth-child(even) td { background: transparent; }
 :root[data-theme="light"] tbody tr:hover td { background: #FFF3EF; }
+/* světlý režim: kontejnery (zóny) jsou světlejší než ovládací prvky v nich */
+:root[data-theme="light"] .meta, :root[data-theme="light"] .meta2, :root[data-theme="light"] .kpi, :root[data-theme="light"] .snote, :root[data-theme="light"] .errtext,
+:root[data-theme="light"] .tile .tbox, :root[data-theme="light"] .results .item { background: #FFF3EF; }
+:root[data-theme="light"] .meta select, :root[data-theme="light"] .meta2 select, :root[data-theme="light"] .meta2 input:not([type=checkbox]), :root[data-theme="light"] .meta input:not([type=checkbox]),
+:root[data-theme="light"] .kpi select, :root[data-theme="light"] .snote textarea { background: #fff; box-shadow: inset 0 0 0 1px #FFC7BB, inset 0 -2px 0 #FF6450; }
+:root[data-theme="light"] .meta .btn, :root[data-theme="light"] .meta2 .btn { background: #FFE6E0; }
+:root[data-theme="light"] .claim { background: #FF6450; border-color: transparent; color: #fff; }
+:root[data-theme="light"] .claim:hover { background: #FF6450; filter: brightness(1.08); color: #fff; }
