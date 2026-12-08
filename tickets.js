@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES } from './config.js?v=26';
-import { formFor, fmtVal } from './config.js?v=26';
-import { sb, state, go, isStaff, staffList } from './state.js?v=26';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=26';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=26';
-import { attachMentions, MENTION_RE } from './mentions.js?v=26';
+import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=28';
+import { formFor, fmtVal } from './config.js?v=28';
+import { sb, state, go, isStaff, staffList } from './state.js?v=28';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=28';
+import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=28';
+import { attachMentions, MENTION_RE } from './mentions.js?v=28';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -82,7 +82,7 @@ const summary = (t) => {
 };
 
 const itemHtml = (t) => `<button class="item ${t.id === state.selId ? 'sel' : ''}" data-id="${t.id}">
-    <div class="l1"><span>${t.code} · ${esc(t.category?.name)}</span><span class="st ${t.status}">${STATUS[t.status]}</span></div>
+    <div class="l1"><span>${t.code} · ${esc(t.category?.name)}</span><span class="st ${statusClass(t)}">${statusText(t)}</span></div>
     <div class="l2">${esc(summary(t))}</div>
     <div class="l3"><span>${esc(t.requester?.full_name)}${t.assignee ? ' → ' + esc(t.assignee.full_name) : ''}</span><span>${fmt(t.created_at)}</span></div></button>`;
 
@@ -129,7 +129,7 @@ const placeCell = (t) => {
 function infoTable(t) {
   const assignee = isStaff()
     ? `<select id="das" title="Předat jinému řešiteli"><option value="">— nepřidělen —</option>${options(staffList().map((p) => [p.id, p.full_name]), t.assignee_id)}</select>`
-      + (t.assignee_id !== state.me.id && t.status !== 'done' ? '<button class="claim" id="claim" type="button" title="Převzít ticket a zahájit řešení">Převzít</button>' : '')
+      + (t.assignee_id !== state.me.id && !['done', 'cancelled'].includes(t.status) ? '<button class="claim" id="claim" type="button" title="Převzít ticket a zahájit řešení">Převzít</button>' : '')
     : esc(t.assignee?.full_name || 'zatím nepřidělen');
   const problem = formCells(t) + placeCell(t);
   return `<div class="meta2 ${problem ? '' : 'solo'}">
@@ -146,9 +146,60 @@ function infoTable(t) {
   </div>`;
 }
 
-const statusControl = (t) => isStaff()
-  ? `<div class="seg" role="group" aria-label="Stav ticketu">${Object.entries(STATUS).map(([k, l]) => `<button data-st="${k}" class="${k === t.status ? 'on' : ''}">${l}</button>`).join('')}</div>`
-  : `<span class="st ${t.status}">${STATUS[t.status]}</span>`;
+const noteBanner = (t) => (t.status_note && ['done', 'cancelled'].includes(t.status)
+  ? `<div class="snote ${t.status}"><b>${t.status === 'cancelled' ? 'Ticket zrušen – důvod' : 'Poznámka k uzavření'}:</b> ${esc(t.status_note)}</div>` : '');
+
+const canCancel = (t) => !['done', 'cancelled'].includes(t.status) && (t.requester_id === state.me.id || state.me.role === 'admin');
+
+const statusControl = (t) => {
+  const chip = `<span class="st ${statusClass(t)}">${statusText(t)}</span>`;
+  const seg = isStaff() && (t.status !== 'cancelled' || state.me.role === 'admin')
+    ? `<div class="seg" role="group" aria-label="Stav ticketu">${['new', 'in_progress', 'done'].map((k) => `<button data-st="${k}" class="${k === t.status ? 'on' : ''}">${k === 'done' ? (t.status === 'done' ? statusText(t) : 'Uzavřít…') : STATUS[k]}</button>`).join('')}</div>`
+    : chip;
+  return `<div class="sctl">${seg}${seg !== chip && t.status === 'cancelled' ? chip : ''}${canCancel(t) ? '<button class="btn btn-ghost" id="cancelt" type="button">Zrušit ticket</button>' : ''}</div>`;
+};
+
+/** Okno s formulářem: vrací Promise s hodnotami, nebo null při zavření. */
+function askDialog({ title, html, okLabel, valid }) {
+  return new Promise((done) => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${html}<div id="dm" class="msg"></div>
+      <div class="bar"><button class="btn" id="dc" type="button">Zavřít</button><button class="btn btn-primary" id="dok" type="button">${esc(okLabel)}</button></div></div>`;
+    document.body.appendChild(bg);
+    const close = (v) => { bg.remove(); done(v); };
+    bg.onclick = (e) => { if (e.target === bg) close(null); };
+    $('#dc', bg).onclick = () => close(null);
+    $('#dok', bg).onclick = () => {
+      const note = $('#dnote', bg).value.trim(), res = bg.querySelector('input[name=dres]:checked')?.value || null;
+      const err = valid({ note, res });
+      if (err) { $('#dm', bg).textContent = err; return; }
+      close({ note, res });
+    };
+  });
+}
+
+async function closeTicket(k) {
+  const r = await askDialog({
+    title: 'Uzavřít ticket ' + k.code,
+    html: `<div class="radios">${Object.entries(RESOLUTION).map(([v, l]) => `<label><input type="radio" name="dres" value="${v}" ${v === (k.resolution || 'solved') ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <div class="field" style="margin:12px 0 0"><div class="lbl">Poznámka <small class="mut">– nepovinná</small></div><div class="ctl"><textarea id="dnote" rows="3">${esc(k.status === 'done' ? k.status_note || '' : '')}</textarea></div></div>`,
+    okLabel: 'Uzavřít', valid: ({ res }) => (res ? '' : 'Vyberte způsob uzavření.'),
+  });
+  if (r) updateTicket(k.id, { status: 'done', resolution: r.res, status_note: r.note || null });
+}
+
+async function cancelTicket(k) {
+  const r = await askDialog({
+    title: 'Zrušit ticket ' + k.code,
+    html: '<div class="field" style="margin:0"><div class="lbl">Důvod zrušení <small class="mut">– povinné, uloží se k ticketu</small></div><div class="ctl"><textarea id="dnote" rows="4"></textarea></div></div>',
+    okLabel: 'Zrušit ticket', valid: ({ note }) => (note ? '' : 'Napište důvod zrušení.'),
+  });
+  if (!r) return;
+  const { error } = await sb.rpc('cancel_ticket', { p_ticket: k.id, p_note: r.note });
+  if (error) toast(error.message, true); else { toast('Ticket zrušen.'); kickEmails(); }
+  loadDetail(); loadTickets();
+}
 
 /** Text komentáře svýrazněnými @označeními (jen existující přezdívky). */
 const bodyHtml = (text) => {
@@ -181,12 +232,13 @@ export async function loadDetail() {
     <div class="dhead"><div><button class="btn btn-ghost back" id="back">← Seznam</button>
       <div class="code">${k.code} · vytvořeno ${fmt(k.created_at)}</div><h1>${esc(k.title || k.category?.name)}</h1></div>${statusControl(k)}</div>
     ${infoTable(k)}
+    ${noteBanner(k)}
     <div class="body-row">
       <div class="col-desc"><h3>Popis</h3><p class="desc">${esc(k.description) || '<span class="mut">Bez popisu.</span>'}</p></div>
       ${ticketAtts.length ? `<div class="col-att"><h3>Přílohy · ${ticketAtts.length}</h3><div id="gal"></div></div>` : ''}
     </div>
     <h3>Historie stavů</h3>
-    <div class="hist">${(h.data || []).map((x) => `<div>${fmt(x.changed_at)} · ${x.from_status ? STATUS[x.from_status] + ' → ' : ''}<b>${STATUS[x.to_status]}</b> · ${esc(x.who?.full_name || '')}</div>`).join('')}</div>
+    <div class="hist">${(h.data || []).map((x) => `<div>${fmt(x.changed_at)} · ${x.from_status ? STATUS[x.from_status] + ' → ' : ''}<b>${x.to_status === 'done' ? RESOLUTION[x.resolution] || STATUS.done : STATUS[x.to_status]}</b> · ${esc(x.who?.full_name || '')}${x.note ? `<div class="hnote">${esc(x.note)}</div>` : ''}</div>`).join('')}</div>
     <h3>Komunikace</h3>
     ${comments.map((m) => commentHtml(m, attsOf(m.id), (a) => !m.is_internal && !ticketAtts.some((x) => x.storage_path === a.storage_path))).join('') || '<small>Zatím bez komentářů.</small>'}
     <div class="cform"><textarea id="cbody" rows="3" placeholder="Napište komentář… (screenshot vložíte přes Ctrl+V)"></textarea><div id="clist" class="chips" style="margin:0"></div>
@@ -226,7 +278,8 @@ async function moveToTicket(t, a) {
 function bindDetail(k) {
   const id = k.id;
   $('#back').onclick = () => { state.selId = null; $('#split').classList.remove('show-detail'); drawList(); };
-  $$('[data-st]').forEach((b) => (b.onclick = () => updateTicket(id, { status: b.dataset.st })));
+  $$('[data-st]').forEach((b) => (b.onclick = () => (b.dataset.st === 'done' ? closeTicket(k) : updateTicket(id, { status: b.dataset.st }))));
+  if ($('#cancelt')) $('#cancelt').onclick = () => cancelTicket(k);
   if ($('#claim')) $('#claim').onclick = () => updateTicket(id, k.status === 'new' ? { assignee_id: state.me.id, status: 'in_progress' } : { assignee_id: state.me.id });
   if ($('#das')) $('#das').onchange = (e) => updateTicket(id, { assignee_id: e.target.value || null });
   $('#cadd').onclick = () => $('#cfile').click();

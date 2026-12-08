@@ -1,9 +1,9 @@
 /* MIRO – reporty: filtry, KPI, rozpady a export CSV / XLS (podle nastavených filtrů). */
-import { STATUS, formFor, fmtVal } from './config.js?v=26';
-import { sb, state, go, staffList } from './state.js?v=26';
-import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=26';
-import { TICKET_SELECT } from './tickets.js?v=26';
-import { loadSheetJs } from './attachments.js?v=26';
+import { STATUS, formFor, fmtVal, statusText, statusClass } from './config.js?v=28';
+import { sb, state, go, staffList } from './state.js?v=28';
+import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=28';
+import { TICKET_SELECT } from './tickets.js?v=28';
+import { loadSheetJs } from './attachments.js?v=28';
 
 let rows = [];
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -60,12 +60,13 @@ async function runReport() {
       ${kpi(rows.filter((t) => t.status === 'new').length, 'Nezahájeno')}
       ${kpi(rows.filter((t) => t.status === 'in_progress').length, 'Probíhá')}
       ${kpi(rows.filter((t) => t.status === 'done').length, 'Dokončeno')}
+      ${kpi(rows.filter((t) => t.status === 'cancelled').length, 'Zrušeno')}
       ${kpi(dur(avg(toStart)), 'Ø do zahájení')}
       ${kpi(dur(avg(toDone)), 'Ø doba řešení')}</div>
     <h3>Podle kategorie</h3>${bars(countBy((t) => t.category?.name || '—'))}
     <h3 style="margin-top:18px">Podle řešitele</h3>${bars(countBy((t) => t.assignee?.full_name || 'Nepřidělené'))}
     <h3 style="margin:18px 0 8px">Tickety (${rows.length})</h3><div class="tw"><table><thead><tr><th>Číslo</th><th>Název</th><th>Zadavatel</th><th>Řešitel</th><th>Stav</th><th>Vytvořeno</th><th>Zahájeno</th><th>Dokončeno</th></tr></thead><tbody>
-    ${rows.map((t) => `<tr class="lnk" data-id="${t.id}"><td>${t.code}</td><td>${esc(t.title || t.category?.name)}</td><td>${esc(t.requester?.full_name)}</td><td>${esc(t.assignee?.full_name || '—')}</td><td><span class="st ${t.status}">${STATUS[t.status]}</span></td><td>${fmt(t.created_at)}</td><td>${fmt(t.started_at)}</td><td>${fmt(t.completed_at)}</td></tr>`).join('')}</tbody></table></div>`;
+    ${rows.map((t) => `<tr class="lnk" data-id="${t.id}"><td>${t.code}</td><td>${esc(t.title || t.category?.name)}</td><td>${esc(t.requester?.full_name)}</td><td>${esc(t.assignee?.full_name || '—')}</td><td><span class="st ${statusClass(t)}">${statusText(t)}</span></td><td>${fmt(t.created_at)}</td><td>${fmt(t.started_at)}</td><td>${fmt(t.completed_at)}</td></tr>`).join('')}</tbody></table></div>`;
   $$('#rout tr.lnk').forEach((tr) => (tr.onclick = () => { state.selId = tr.dataset.id; state.filters.status = 'all'; go('tickets'); }));
 }
 
@@ -74,7 +75,7 @@ function exportRows() {
   const min = (a, b) => (a && b ? Math.round((new Date(b) - new Date(a)) / 60000) : '');
   const fieldsText = (t) => formFor(t.category?.name).fields
     .filter((f) => !f.column && t.fields?.[f.key]).map((f) => `${f.label}: ${fmtVal(t.fields[f.key])}`).join(' | ');
-  return rows.map((t) => [t.code, t.category?.name, t.title, fieldsText(t), t.description, t.place, t.requester?.full_name, t.assignee?.full_name, STATUS[t.status],
+  return rows.map((t) => [t.code, t.category?.name, t.title, fieldsText(t), t.description, t.place, t.requester?.full_name, t.assignee?.full_name, statusText(t),
     fmt(t.created_at), fmt(t.started_at), fmt(t.completed_at), min(t.created_at, t.started_at), min(t.created_at, t.completed_at)]);
 }
 

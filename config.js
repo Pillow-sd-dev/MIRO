@@ -9,7 +9,12 @@ export const SUPABASE_KEY = 'sb_publishable_291yk2RDgzuTC9842J6R7w_UBvnw6Jh'; //
 export const BUCKET = 'ticket-attachments';
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-export const STATUS = { new: 'Nezahájeno', in_progress: 'Probíhá', done: 'Dokončeno' };
+export const STATUS = { new: 'Nezahájeno', in_progress: 'Probíhá', done: 'Dokončeno', cancelled: 'Zrušeno' };
+/** Způsob uzavření ticketu (u stavu Dokončeno). */
+export const RESOLUTION = { solved: 'Vyřešeno', handed_over: 'Zadáno k dořešení', invalid: 'Neoprávněné' };
+/** Text stavu pro zobrazení: u dokončeného ticketu způsob uzavření. */
+export const statusText = (t) => (t.status === 'done' ? RESOLUTION[t.resolution] || STATUS.done : STATUS[t.status]);
+export const statusClass = (t) => (t.status === 'done' ? `done ${t.resolution || 'solved'}` : t.status);
 export const ROLE = { requester: 'Zadavatel', solver: 'Řešitel', lead: 'Vedoucí skupiny', admin: 'Administrátor' };
 export const STAFF_ROLES = ['solver', 'lead', 'admin'];
 
