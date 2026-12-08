@@ -27,6 +27,7 @@ export const STAFF_ROLES = ['solver', 'lead', 'admin'];
                      (date-from = datum + volba „Od počátku“)
           required   true / false  ← povinnost
           half       true = pole na půl šířky
+          inDesc     true = v detailu ticketu se zobrazí pod popisem (ne v tabulce vpravo)
           hint       šedé vysvětlení pod polem
           options    seznam voleb (jen pro select)
           column     'description' | 'place' = uloží se do sloupce ticketu
@@ -38,6 +39,8 @@ export const STAFF_ROLES = ['solver', 'lead', 'admin'];
 
 const ID_HINT = 'ID smlouvy / kalkulace / klienta / vozidla…';
 const ENV = ['PROD', 'TEST', 'TEST2'];
+
+const CHYBA_NAZEV = { key: 'name', label: 'Název chyby', type: 'text', required: true, placeholder: 'Krátký název (max. 60 znaků)', maxlength: 60 };
 
 const POPIS = (required = true) => ({
   key: 'description', column: 'description', label: 'Popis', type: 'textarea', rows: 6, required,
@@ -101,19 +104,21 @@ export const FORMS = {
   },
   'Chyba v Sirael': {
     fields: [
+      CHYBA_NAZEV,
       POPIS(true),
+      { key: 'error_text', label: 'Text chyby', type: 'textarea', rows: 4, required: true, inDesc: true, hint: 'Zkopírujte z „detail“ u chybové hlášky. V detailu ticketu se zobrazí pod popisem.', placeholder: 'Vložte text chyby…' },
       { key: 'env', label: 'Prostředí', type: 'select', required: true, options: ENV },
-      { key: 'error_text', label: 'Text chyby', type: 'textarea', rows: 4, required: true, hint: 'Zkopírujte z „detail“ u chybové hlášky.', placeholder: 'Vložte text chyby…' },
     ],
-    title: (v) => `${v.env} · ${clip((v.error_text || v.description || '').replace(/\s+/g, ' '), 50)}`,
+    title: (v) => `${v.env} · ${clip((v.name || v.error_text || v.description || '').replace(/\s+/g, ' '), 60)}`,
   },
   'Chyba v Portálu': {
     fields: [
+      CHYBA_NAZEV,
       POPIS(true),
       { key: 'operator', label: 'Operátor', type: 'select', required: true, options: ['Klient', 'KS', 'Agent', 'Nepřihlášený'] },
       { key: 'env', label: 'Prostředí', type: 'select', required: true, options: ENV },
     ],
-    title: (v) => `${v.operator} · ${v.env}`,
+    title: (v) => `${v.operator} · ${v.env} · ${clip(v.name || '', 60)}`,
   },
   'Jiné': {
     fullTitle: true, // Název z formuláře se stane celým názvem ticketu (bez názvu kategorie)

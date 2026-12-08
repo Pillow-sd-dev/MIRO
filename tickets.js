@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=29';
-import { formFor, fmtVal } from './config.js?v=29';
-import { sb, state, go, isStaff, staffList } from './state.js?v=29';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=29';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=29';
-import { attachMentions, MENTION_RE } from './mentions.js?v=29';
+import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=30';
+import { formFor, fmtVal } from './config.js?v=30';
+import { sb, state, go, isStaff, staffList } from './state.js?v=30';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=30';
+import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=30';
+import { attachMentions, MENTION_RE } from './mentions.js?v=30';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -117,7 +117,7 @@ const metaCell = (k, v) => `<div><div class="k">${esc(k)}</div><div class="v">${
 function formCells(t) {
   const form = formFor(t.category?.name);
   return form.fields
-    .filter((f) => !f.column && (t.fields?.[f.key] || f.half))
+    .filter((f) => !f.column && !f.inDesc && (t.fields?.[f.key] || f.half))
     .map((f) => (t.fields?.[f.key] ? metaCell(f.label, esc(fmtVal(t.fields[f.key]))) : '<div></div>')).join('');   // prázdné „half“ pole drží místo, aby datum zůstalo pod ID 2
 }
 const placeCell = (t) => {
@@ -145,6 +145,11 @@ function infoTable(t) {
     ${problem ? `<div class="mp">${problem}</div>` : ''}
   </div>`;
 }
+
+/** Pole formuláře označená inDesc (např. Text chyby) – zobrazí se pod popisem. */
+const descExtras = (t) => formFor(t.category?.name).fields
+  .filter((f) => f.inDesc && t.fields?.[f.key])
+  .map((f) => `<h3>${esc(f.label)}</h3><pre class="errtext">${esc(t.fields[f.key])}</pre>`).join('');
 
 const noteBanner = (t) => (t.status_note && ['done', 'cancelled'].includes(t.status)
   ? `<div class="snote ${t.status}"><b>${t.status === 'cancelled' ? 'Ticket zrušen – důvod' : 'Poznámka k uzavření'}:</b> ${esc(t.status_note)}</div>` : '');
@@ -234,7 +239,7 @@ export async function loadDetail() {
     ${infoTable(k)}
     ${noteBanner(k)}
     <div class="body-row">
-      <div class="col-desc"><h3>Popis</h3><p class="desc">${esc(k.description) || '<span class="mut">Bez popisu.</span>'}</p></div>
+      <div class="col-desc"><h3>Popis</h3><p class="desc">${esc(k.description) || '<span class="mut">Bez popisu.</span>'}</p>${descExtras(k)}</div>
       ${ticketAtts.length ? `<div class="col-att"><h3>Přílohy · ${ticketAtts.length}</h3><div id="gal"></div></div>` : ''}
     </div>
     <h3>Historie stavů</h3>

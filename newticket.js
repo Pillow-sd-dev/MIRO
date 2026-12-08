@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=29';
-import { sb, state, go } from './state.js?v=29';
-import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=29';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=29';
+import { formFor, buildTitle } from './config.js?v=30';
+import { sb, state, go } from './state.js?v=30';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=30';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=30';
 
 let files = [];
 let catName = '';
@@ -21,7 +21,7 @@ function fieldHtml(f) {
   else if (f.type === 'select') ctl = `<select class="ctl" id="${id}"><option value="">— vyberte —</option>${f.options.map((o) => `<option>${esc(o)}</option>`).join('')}</select>`;
   else if (f.type === 'date') ctl = `<div class="datebox"><input type="date" id="${id}" value="${ymd(new Date())}"></div>`;
   else if (f.type === 'date-from') ctl = `<div class="datebox"><input type="date" id="${id}" value="${ymd(new Date())}"><label><input type="checkbox" id="${id}_zero"> Od počátku</label></div>`;
-  else ctl = `<input class="ctl" id="${id}" placeholder="${ph}">`;
+  else ctl = `<input class="ctl" id="${id}" placeholder="${ph}"${f.maxlength ? ` maxlength="${f.maxlength}"` : ""}>`;
   return `<div class="field ${f.half ? 'half' : ''}" data-key="${f.key}">${lbl(f)}${ctl}${hint(f)}</div>`;
 }
 
