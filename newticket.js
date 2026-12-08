@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=41';
-import { sb, state, go } from './state.js?v=41';
-import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=41';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=41';
+import { formFor, buildTitle } from './config.js?v=42';
+import { sb, state, go } from './state.js?v=42';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=42';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=42';
 
 let files = [];
 let catName = '';
@@ -22,7 +22,7 @@ function fieldHtml(f) {
   else if (f.type === 'date') ctl = `<div class="datebox"><input type="date" id="${id}" value="${ymd(new Date())}"></div>`;
   else if (f.type === 'date-from') ctl = `<div class="datebox"><input type="date" id="${id}" value="${ymd(new Date())}"><label><input type="checkbox" id="${id}_zero"> Od počátku</label></div>`;
   else ctl = `<input class="ctl" id="${id}" placeholder="${ph}"${f.maxlength ? ` maxlength="${f.maxlength}"` : ""}>`;
-  return `<div class="field ${f.half ? 'half' : ''}" data-key="${f.key}">${lbl(f)}${ctl}${hint(f)}</div>`;
+  return `<div class="field ${f.half ? 'half' : ''} ${f.type === 'textarea' ? 'wide' : ''}" data-key="${f.key}">${lbl(f)}${ctl}${hint(f)}</div>`;
 }
 
 function readValues(form) {
@@ -63,7 +63,7 @@ export function renderNew() {
         <div class="lbl" style="font-weight:500;margin-bottom:6px">Přílohy</div>
         <div id="drop" class="drop">Přetáhněte soubory, vložte screenshot přes Ctrl+V nebo <a id="npick">vyberte soubory</a><div style="font-size:12px;margin-top:4px">Maximálně 5 MB na soubor · obrázky, PDF, Word, Excel, CSV, TXT</div><input type="file" id="nfile" multiple hidden></div>
         <div id="nlist" class="chips"></div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px"><button id="nsubmit" class="btn btn-primary" style="padding:12px 30px">Odeslat ticket</button><button class="btn btn-ghost" id="ncancel">Zrušit</button></div>
+        <div class="nactions" style="display:flex;flex-wrap:wrap;align-items:center;gap:14px"><button id="nsubmit" class="btn btn-primary" style="padding:12px 30px">Odeslat ticket</button><button class="btn btn-ghost" id="ncancel">Zrušit</button></div>
         <div id="nmsg" class="msg"></div>
       </div>
     </section></div>`;

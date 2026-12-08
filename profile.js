@@ -1,6 +1,6 @@
 /* MIRO – okno „Můj profil“: přezdívka (pro @označení a e-maily) a pohlaví (tvar sloves v e-mailech). */
-import { sb, state } from './state.js?v=41';
-import { $, esc, toast } from './util.js?v=41';
+import { sb, state } from './state.js?v=42';
+import { $, esc, toast } from './util.js?v=42';
 
 export function openProfile() {
   const me = state.me;
