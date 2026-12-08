@@ -1,7 +1,7 @@
 /* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
-import { ROLE, STAFF_ROLES } from './config.js?v=33';
-import { sb, state, staffList } from './state.js?v=33';
-import { $, $$, esc, options, toast } from './util.js?v=33';
+import { ROLE, STAFF_ROLES } from './config.js?v=34';
+import { sb, state, staffList } from './state.js?v=34';
+import { $, $$, esc, options, toast } from './util.js?v=34';
 
 const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
   if (el.dataset.f === 'prefix') el.value = el.value.trim().toUpperCase();
@@ -67,6 +67,8 @@ export async function renderAdmin() {
       const ids = $$('#tc tbody tr').map((r) => r.dataset.c);
       const res = await Promise.all(ids.map((id, i) => sb.from('categories').update({ sort_order: i + 1 }).eq('id', id)));
       if (res.some((r) => r.error)) { toast('Pořadí se nepodařilo uložit.', true); return reload(); }
+      const r = await sb.from('categories').select('*').eq('active', true).order('sort_order');
+      state.cats = r.data || state.cats;
       toast('Pořadí kategorií uloženo.');
     };
   });
