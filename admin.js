@@ -1,7 +1,7 @@
 /* MIRO – správa (jen administrátor): uživatelé a automatické přidělení kategorií. */
-import { ROLE, STAFF_ROLES } from './config.js?v=31';
-import { sb, state, staffList } from './state.js?v=31';
-import { $, $$, esc, options, toast } from './util.js?v=31';
+import { ROLE, STAFF_ROLES } from './config.js?v=32';
+import { sb, state, staffList } from './state.js?v=32';
+import { $, $$, esc, options, toast } from './util.js?v=32';
 
 const saveOn = (rootSel, rowAttr, table, key) => $$(`${rootSel} [data-f]`).forEach((el) => (el.onchange = async () => {
   if (el.dataset.f === 'prefix') el.value = el.value.trim().toUpperCase();
@@ -37,8 +37,8 @@ export async function renderAdmin() {
       ${field('Skupina', `<select id="ag"><option value="">—</option>${options(groups.map((y) => [y.id, y.name]), groups[0]?.id)}</select>`)}
       <button id="aadd" class="btn btn-primary">Přidat</button></div><div id="am" class="msg"></div>
     <h1 style="font-size:20px;margin:32px 0 16px">Kategorie a automatické přidělení</h1>
-    <div class="tw"><table id="tc"><thead><tr><th>Kategorie</th><th>Písmeno ID</th><th>Řešitelé okruhu</th><th>Aktivní</th></tr></thead><tbody>
-    ${(c.data || []).map((x) => `<tr data-c="${x.id}"><td>${esc(x.name)}</td><td><input data-f="prefix" value="${esc(x.prefix)}" maxlength="3" style="width:64px;text-transform:uppercase" aria-label="Písmeno ID"></td><td><div class="solvers">${solversOf(x.id).map((uid) => `<span class="chip ${kindOf(x.id, uid)}"><button type="button" class="kind ${kindOf(x.id, uid)}" data-kind="${uid}" title="Kliknutím přepnete MAIN ↔ BACKUP. MAIN dostane upozornění vždy, BACKUP jen když jsou všichni MAIN OoO.">${kindOf(x.id, uid) === 'backup' ? 'BACKUP' : 'MAIN'}</button>${esc(nameOf(uid))}<button type="button" data-rm="${uid}" aria-label="Odebrat řešitele">×</button></span>`).join('')}
+    <div class="tw"><table id="tc"><thead><tr><th style="width:28px"></th><th>Kategorie</th><th>Písmeno ID</th><th>Řešitelé okruhu</th><th>Aktivní</th></tr></thead><tbody>
+    ${(c.data || []).map((x) => `<tr data-c="${x.id}" draggable="false"><td><span class="grip" title="Přetažením změníte pořadí kategorií" aria-label="Změnit pořadí">⠿</span></td><td>${esc(x.name)}</td><td><input data-f="prefix" value="${esc(x.prefix)}" maxlength="3" style="width:64px;text-transform:uppercase" aria-label="Písmeno ID"></td><td><div class="solvers">${solversOf(x.id).map((uid) => `<span class="chip ${kindOf(x.id, uid)}"><button type="button" class="kind ${kindOf(x.id, uid)}" data-kind="${uid}" title="Kliknutím přepnete MAIN ↔ BACKUP. MAIN dostane upozornění vždy, BACKUP jen když jsou všichni MAIN OoO.">${kindOf(x.id, uid) === 'backup' ? 'BACKUP' : 'MAIN'}</button>${esc(nameOf(uid))}<button type="button" data-rm="${uid}" aria-label="Odebrat řešitele">×</button></span>`).join('')}
         ${staff.some((s) => !solversOf(x.id).includes(s.id))
           ? `${solversOf(x.id).length ? '<select class="addkind" aria-label="Priorita nového řešitele"><option value="primary">MAIN</option><option value="backup">BACKUP</option></select>' : '<small class="mut" title="Bez řešitele padají tickety na administrátory">→ admin</small><input type="hidden" class="addkind" value="primary">'}<select class="addsolver" aria-label="Přidat řešitele"><option value="">＋ Přidat řešitele</option>${options(staff.filter((s) => !solversOf(x.id).includes(s.id)).map((s) => [s.id, s.full_name]), '')}</select>`
           : '<small class="mut" title="Řešitelem může být uživatel s rolí Řešitel, Vedoucí nebo Administrátor">žádný další k dispozici</small>'}</div></td><td><input type="checkbox" data-f="active" ${x.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
@@ -52,6 +52,24 @@ export async function renderAdmin() {
   saveOn('#tu', 'e', 'allowed_users', 'email');
   saveOn('#tc', 'c', 'categories', 'id');
   const reload = () => { const y = scrollY; renderAdmin().then(() => scrollTo(0, y)); };
+  let dragRow = null;
+  $$('#tc .grip').forEach((g) => {
+    const tr = g.closest('tr');
+    g.onmousedown = () => (tr.draggable = true);
+    tr.ondragstart = (e) => { dragRow = tr; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', tr.dataset.c); tr.classList.add('dragging'); };
+    tr.ondragend = () => { tr.draggable = false; tr.classList.remove('dragging'); $$('#tc tr.over').forEach((r) => r.classList.remove('over')); dragRow = null; };
+    tr.ondragover = (e) => { if (!dragRow || dragRow === tr) return; e.preventDefault(); $$('#tc tr.over').forEach((r) => r.classList.remove('over')); tr.classList.add('over'); };
+    tr.ondrop = async (e) => {
+      e.preventDefault();
+      if (!dragRow || dragRow === tr) return;
+      const rows = $$('#tc tbody tr'), from = rows.indexOf(dragRow), to = rows.indexOf(tr);
+      tr.parentNode.insertBefore(dragRow, from < to ? tr.nextSibling : tr);
+      const ids = $$('#tc tbody tr').map((r) => r.dataset.c);
+      const res = await Promise.all(ids.map((id, i) => sb.from('categories').update({ sort_order: i + 1 }).eq('id', id)));
+      if (res.some((r) => r.error)) { toast('Pořadí se nepodařilo uložit.', true); return reload(); }
+      toast('Pořadí kategorií uloženo.');
+    };
+  });
   $$('#tc .addsolver').forEach((sel) => (sel.onchange = async () => {
     if (!sel.value) return;
     const { error } = await sb.from('category_solvers').insert({ category_id: sel.closest('tr').dataset.c, user_id: sel.value, kind: sel.closest('tr').querySelector('.addkind').value });
