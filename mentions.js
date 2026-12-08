@@ -1,5 +1,5 @@
 /* MIRO – výběr @přezdívky v komentáři: po napsání „@“ nabídne uživatele podle začátku přezdívky nebo jména. */
-import { $, esc } from './util.js?v=35';
+import { $, esc } from './util.js?v=36';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
