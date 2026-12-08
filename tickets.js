@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=40';
-import { formFor, fmtVal } from './config.js?v=40';
-import { sb, state, go, isStaff, staffList } from './state.js?v=40';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=40';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=40';
-import { attachMentions, MENTION_RE } from './mentions.js?v=40';
+import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=41';
+import { formFor, fmtVal } from './config.js?v=41';
+import { sb, state, go, isStaff, staffList } from './state.js?v=41';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=41';
+import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=41';
+import { attachMentions, MENTION_RE } from './mentions.js?v=41';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -128,14 +128,14 @@ const placeCell = (t) => {
 
 function infoTable(t) {
   const assignee = isStaff()
-    ? `<select id="das" title="Předat jinému řešiteli"><option value="">— nepřidělen —</option>${options(staffList().map((p) => [p.id, p.full_name]), t.assignee_id)}</select>`
-      + (t.assignee_id !== state.me.id && !['done', 'cancelled'].includes(t.status) ? '<button class="claim" id="claim" type="button" title="Převzít ticket a zahájit řešení">Převzít</button>' : '')
+    ? '<div class="asg">' + `<select id="das" title="Předat jinému řešiteli"><option value="">— nepřidělen —</option>${options(staffList().map((p) => [p.id, p.full_name]), t.assignee_id)}</select>`
+      + (t.assignee_id !== state.me.id && !['done', 'cancelled'].includes(t.status) ? '<button class="claim" id="claim" type="button" title="Převzít ticket a zahájit řešení">Převzít</button>' : '') + '</div>'
     : esc(t.assignee?.full_name || 'zatím nepřidělen');
   const problem = formCells(t) + placeCell(t);
   return `<div class="meta2 ${problem ? '' : 'solo'}">
     <div class="mt">
       ${metaCell('Zadavatel', esc(t.requester?.full_name))}
-      ${metaCell('Řešitel', assignee)}
+      <div class="asgcell"><div class="k">Řešitel</div><div class="v">${assignee}</div></div>
       ${metaCell('Vytvořeno', fmt(t.created_at))}
       ${metaCell('Zahájeno řešení', fmt(t.started_at))}
       ${metaCell('Dokončeno', fmt(t.completed_at))}
