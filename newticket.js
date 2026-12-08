@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=44';
-import { sb, state, go } from './state.js?v=44';
-import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=44';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=44';
+import { formFor, buildTitle } from './config.js?v=45';
+import { sb, state, go } from './state.js?v=45';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=45';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=45';
 
 let files = [];
 let catName = '';
@@ -37,6 +37,7 @@ function readValues(form) {
 function drawFields() {
   const form = formFor(catName);
   $('#fields').innerHTML = form.fields.map(fieldHtml).join('');
+  $('#fields').classList.toggle('one', form.fields.filter((f) => f.type === 'textarea').length < 2);   // jedno dlouhé pole = celá šířka, dvě = vedle sebe (vložená verze)
   $$('#fields input, #fields textarea, #fields select').forEach((el) => { el.oninput = el.onchange = updateTitle; });
   $$('#fields input[type=checkbox]').forEach((el) => {
     el.onchange = () => { $('#' + el.id.replace('_zero', '')).disabled = el.checked; updateTitle(); };

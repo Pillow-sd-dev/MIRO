@@ -434,3 +434,29 @@ body.embed .detail { flex: 1 1 0; min-width: 0; }
 .dhead h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dhead .sctl { flex: 0 0 auto; flex-wrap: nowrap; white-space: nowrap; }
 @media (max-width: 900px) { .dhead { flex-wrap: wrap; } .dhead .sctl { flex-wrap: wrap; } }
+
+/* vložení do SOVA: formulář Nový ticket se vejde na jednu obrazovku (pole vedle sebe, nižší textová pole) */
+body.embed .newwrap .form { padding: 16px 22px; }
+body.embed .newwrap .form > h1 { font-size: 20px; }
+body.embed .newwrap .form > p.mut { display: none; }
+body.embed .newwrap .form > .lbl { margin-top: 10px; }
+body.embed .cats { margin: 6px 0 12px; }
+body.embed .cats button { padding: 6px 12px; }
+body.embed .fields .field { margin-bottom: 10px; }
+body.embed .fields .field.wide { order: 1; }
+body.embed .fields textarea { height: 96px; min-height: 80px; }
+body.embed .fields .hint { margin-top: 2px; }
+body.embed #ntitle { margin-bottom: 12px !important; padding: 8px 12px; }
+body.embed .drop { padding: 10px 14px; }
+body.embed .drop div { margin-top: 0 !important; }
+@media (min-width: 1100px) {
+  body.embed .fields { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  body.embed .fields .field { grid-column: span 3; }
+  body.embed .fields .field.wide { grid-column: span 3; }
+  body.embed .fields.one .field.wide { grid-column: 1 / -1; }
+}
+@media (min-width: 1600px) {
+  body.embed .fields .field { grid-column: span 2; }
+  body.embed .fields .field.wide { grid-column: span 3; }
+  body.embed .fields.one .field.wide { grid-column: 1 / -1; }
+}

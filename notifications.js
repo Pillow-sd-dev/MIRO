@@ -1,6 +1,6 @@
 /* MIRO – upozornění v aplikaci (zvonek) + realtime odběry. */
-import { sb, state, go } from './state.js?v=44';
-import { $, esc, fmt, debounce, toast, ICON } from './util.js?v=44';
+import { sb, state, go } from './state.js?v=45';
+import { $, esc, fmt, debounce, toast, ICON } from './util.js?v=45';
 
 let notifs = [];
 
