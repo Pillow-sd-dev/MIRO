@@ -37,8 +37,8 @@
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --bg: #E6E2E1; --panel-solid: #ffffff; --stars: none;
-  --top: #FFFFFF; --surf: #FFFFFF; --surf2: #EEEAE9; --line: #E4E1E0;
+  --bg: #FFD9CF; --panel-solid: #ffffff; --stars: none;
+  --top: #FFFFFF; --surf: #FFFFFF; --surf2: #FFEEE9; --line: #E4E1E0;
   --text: #231F20; --mut: #6A6364;
   --acc-text: #231F20; --acc-soft: rgba(255,100,80,.13); --acc-link: #C8321E;
   --glow: rgba(255,100,80,.45); --core: #FF6450;
@@ -376,8 +376,8 @@ body.embed .list .items::-webkit-scrollbar { display: none; }
 /* světlý režim: oddělení barvou plochy, bez čar */
 :root[data-theme="light"] .cm, :root[data-theme="light"] .chip, :root[data-theme="light"] .titlebox, :root[data-theme="light"] .seg, :root[data-theme="light"] .iconbtn, :root[data-theme="light"] .gal-stage { box-shadow: none; }
 :root[data-theme="light"] .item { border-bottom-color: transparent; }
-:root[data-theme="light"] .item:not(.sel):nth-child(even) { background: #F7F5F4; }
-:root[data-theme="light"] .list .filters { border-bottom-color: transparent; background: #F7F5F4; }
-:root[data-theme="light"] .meta2 .mp { border-left-color: transparent; background: #F7F5F4; }
+:root[data-theme="light"] .item:not(.sel):nth-child(even) { background: #FFF6F3; }
+:root[data-theme="light"] .list .filters { border-bottom-color: transparent; background: #FFF6F3; }
+:root[data-theme="light"] .meta2 .mp { border-left-color: transparent; background: #FFF6F3; }
 :root[data-theme="light"] th, :root[data-theme="light"] td { border-bottom-color: transparent; }
-:root[data-theme="light"] tbody tr:nth-child(even) td { background: #F7F5F4; }
+:root[data-theme="light"] tbody tr:nth-child(even) td { background: #FFF6F3; }
