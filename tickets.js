@@ -1,10 +1,10 @@
 /* MIRO – seznam ticketů a detail (pohled řešitele / zadavatele). */
-import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=28';
-import { formFor, fmtVal } from './config.js?v=28';
-import { sb, state, go, isStaff, staffList } from './state.js?v=28';
-import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=28';
-import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=28';
-import { attachMentions, MENTION_RE } from './mentions.js?v=28';
+import { STATUS, STAFF_ROLES, RESOLUTION, statusText, statusClass } from './config.js?v=29';
+import { formFor, fmtVal } from './config.js?v=29';
+import { sb, state, go, isStaff, staffList } from './state.js?v=29';
+import { $, $$, esc, code, fmt, dur, options, debounce, toast, kickEmails } from './util.js?v=29';
+import { addFiles, uploadFiles, renderChips, mountGallery, tilesHtml, mountTiles } from './attachments.js?v=29';
+import { attachMentions, MENTION_RE } from './mentions.js?v=29';
 
 export const TICKET_SELECT = '*, category:categories(name), requester:profiles!tickets_requester_id_fkey(full_name,email), assignee:profiles!tickets_assignee_id_fkey(full_name)';
 let tickets = [];
@@ -154,7 +154,7 @@ const canCancel = (t) => !['done', 'cancelled'].includes(t.status) && (t.request
 const statusControl = (t) => {
   const chip = `<span class="st ${statusClass(t)}">${statusText(t)}</span>`;
   const seg = isStaff() && (t.status !== 'cancelled' || state.me.role === 'admin')
-    ? `<div class="seg" role="group" aria-label="Stav ticketu">${['new', 'in_progress', 'done'].map((k) => `<button data-st="${k}" class="${k === t.status ? 'on' : ''}">${k === 'done' ? (t.status === 'done' ? statusText(t) : 'Uzavřít…') : STATUS[k]}</button>`).join('')}</div>`
+    ? `<div class="seg" role="group" aria-label="Stav ticketu">${['new', 'in_progress', 'done'].map((k) => `<button data-st="${k}" class="${k === t.status ? 'on' : ''}">${k === 'done' ? (t.status === 'done' ? statusText(t) : 'Dokončeno') : STATUS[k]}</button>`).join('')}</div>`
     : chip;
   return `<div class="sctl">${seg}${seg !== chip && t.status === 'cancelled' ? chip : ''}${canCancel(t) ? '<button class="btn btn-ghost" id="cancelt" type="button">Zrušit ticket</button>' : ''}</div>`;
 };
@@ -181,10 +181,10 @@ function askDialog({ title, html, okLabel, valid }) {
 
 async function closeTicket(k) {
   const r = await askDialog({
-    title: 'Uzavřít ticket ' + k.code,
+    title: 'Dokončit ticket ' + k.code,
     html: `<div class="radios">${Object.entries(RESOLUTION).map(([v, l]) => `<label><input type="radio" name="dres" value="${v}" ${v === (k.resolution || 'solved') ? 'checked' : ''}> ${l}</label>`).join('')}</div>
       <div class="field" style="margin:12px 0 0"><div class="lbl">Poznámka <small class="mut">– nepovinná</small></div><div class="ctl"><textarea id="dnote" rows="3">${esc(k.status === 'done' ? k.status_note || '' : '')}</textarea></div></div>`,
-    okLabel: 'Uzavřít', valid: ({ res }) => (res ? '' : 'Vyberte způsob uzavření.'),
+    okLabel: 'Dokončit', valid: ({ res }) => (res ? '' : 'Vyberte způsob uzavření.'),
   });
   if (r) updateTicket(k.id, { status: 'done', resolution: r.res, status_note: r.note || null });
 }

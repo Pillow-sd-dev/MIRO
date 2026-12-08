@@ -1,9 +1,9 @@
 /* MIRO – reporty: filtry, KPI, rozpady a export CSV / XLS (podle nastavených filtrů). */
-import { STATUS, formFor, fmtVal, statusText, statusClass } from './config.js?v=28';
-import { sb, state, go, staffList } from './state.js?v=28';
-import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=28';
-import { TICKET_SELECT } from './tickets.js?v=28';
-import { loadSheetJs } from './attachments.js?v=28';
+import { STATUS, formFor, fmtVal, statusText, statusClass } from './config.js?v=29';
+import { sb, state, go, staffList } from './state.js?v=29';
+import { $, $$, esc, code, fmt, dur, options, ymd, toast } from './util.js?v=29';
+import { TICKET_SELECT } from './tickets.js?v=29';
+import { loadSheetJs } from './attachments.js?v=29';
 
 let rows = [];
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);

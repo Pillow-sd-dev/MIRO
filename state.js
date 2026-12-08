@@ -1,6 +1,6 @@
 /* MIRO – sdílený stav aplikace a jednoduchý router. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, STAFF_ROLES } from './config.js?v=28';
+import { SUPABASE_URL, SUPABASE_KEY, STAFF_ROLES } from './config.js?v=29';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 

@@ -1,8 +1,8 @@
 /* MIRO – formulář nového ticketu (pole podle kategorie, automatický název). */
-import { formFor, buildTitle } from './config.js?v=28';
-import { sb, state, go } from './state.js?v=28';
-import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=28';
-import { addFiles, uploadFiles, renderChips } from './attachments.js?v=28';
+import { formFor, buildTitle } from './config.js?v=29';
+import { sb, state, go } from './state.js?v=29';
+import { $, $$, esc, code, toast, ymd, kickEmails } from './util.js?v=29';
+import { addFiles, uploadFiles, renderChips } from './attachments.js?v=29';
 
 let files = [];
 let catName = '';
