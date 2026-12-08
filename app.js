@@ -1,16 +1,16 @@
 /* MIRO – vstupní bod: start aplikace, hlavička, navigace, schránka (paste). */
-import { ROLE, SUPABASE_URL } from './config.js?v=43';
-import { sb, state, go, registerRoutes, isStaff } from './state.js?v=43';
-import { $, $$, esc, initials, logoHtml } from './util.js?v=43';
-import { initTheme, applyTheme, mountThemeToggle } from './theme.js?v=43';
-import { showLogin, showRecovery } from './auth.js?v=43';
-import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=43';
-import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=43';
-import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=43';
-import { renderReport } from './reports.js?v=43';
-import { renderAdmin } from './admin.js?v=43';
-import { openProfile } from './profile.js?v=43';
-import { renderOoo } from './ooo.js?v=43';
+import { ROLE, SUPABASE_URL } from './config.js?v=44';
+import { sb, state, go, registerRoutes, isStaff } from './state.js?v=44';
+import { $, $$, esc, initials, logoHtml } from './util.js?v=44';
+import { initTheme, applyTheme, mountThemeToggle } from './theme.js?v=44';
+import { showLogin, showRecovery } from './auth.js?v=44';
+import { bellHtml, mountBell, loadNotifs, subscribe, unsubscribe } from './notifications.js?v=44';
+import { renderTickets, loadTickets, loadDetail, pasteIntoComment, commentBoxFocused } from './tickets.js?v=44';
+import { renderNew, hasNewForm, pasteIntoNew } from './newticket.js?v=44';
+import { renderReport } from './reports.js?v=44';
+import { renderAdmin } from './admin.js?v=44';
+import { openProfile } from './profile.js?v=44';
+import { renderOoo } from './ooo.js?v=44';
 
 registerRoutes({ tickets: renderTickets, new: renderNew, report: renderReport, admin: renderAdmin, ooo: renderOoo });
 
@@ -42,7 +42,11 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const EMBED = URL_PARAMS.get('embed') === '1', VIEW = { new: 'new', tickets: 'tickets', ooo: 'ooo' }[URL_PARAMS.get('view')];
 if (EMBED) document.body.classList.add('embed');
 let sovaToken = URL_PARAMS.get('sova');
-if (sovaToken) { URL_PARAMS.delete('sova'); history.replaceState(null, '', location.pathname + (URL_PARAMS.size ? '?' + URL_PARAMS : '')); }
+/* ve vložené verzi: &ticket=<id ticketu>&notif=<id oznámení> – otevře detail a oznámení označí za přečtené */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPEN_TICKET = EMBED && UUID.test(URL_PARAMS.get('ticket') || '') ? URL_PARAMS.get('ticket').toLowerCase() : null;
+const OPEN_NOTIF = EMBED && /^\d{1,15}$/.test(URL_PARAMS.get('notif') || '') ? Number(URL_PARAMS.get('notif')) : null;
+if (sovaToken || URL_PARAMS.has('ticket') || URL_PARAMS.has('notif')) { ['sova', 'ticket', 'notif'].forEach((k) => URL_PARAMS.delete(k)); history.replaceState(null, '', location.pathname + (URL_PARAMS.size ? '?' + URL_PARAMS : '')); }
 
 async function sovaLogin(token) {
   const r = await fetch(SUPABASE_URL + '/functions/v1/sova-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
@@ -72,8 +76,10 @@ export async function boot() {
   state.cats = c.data || []; state.profiles = pr.data || [];
   const deep = new URLSearchParams(location.search).get('t');   // odkaz z e-mailu: ?t=<id ticketu>
   if (deep) { state.selId = deep; state.filters.status = 'all'; history.replaceState(null, '', location.pathname); }
+  if (OPEN_TICKET) { state.selId = OPEN_TICKET; state.filters.status = 'all'; }
+  if (OPEN_NOTIF) sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', OPEN_NOTIF).eq('user_id', state.me.id).is('read_at', null).then(() => loadNotifs());
   shell();
-  go(VIEW === 'ooo' && !isStaff() ? 'tickets' : (VIEW || 'tickets'));
+  go(OPEN_TICKET ? 'tickets' : VIEW === 'ooo' && !isStaff() ? 'tickets' : (VIEW || 'tickets'));
   loadNotifs();
   subscribe({ reloadList: loadTickets, reloadDetail: loadDetail });
 }
